@@ -802,9 +802,12 @@ try {
 
     // o que NÃO pode trocar de tela
     await nav(op, '#estoque');
+    // os filtros agora quebram linha (não rolam de lado), então deslizar sobre eles troca de tela como no resto
     const chips = await op.locator('#filters').boundingBox();
+    assert.equal(await op.evaluate(() => { const e = document.querySelector('#filters'); return e.scrollWidth > e.clientWidth + 2; }), false, 'filtros cabem na tela');
     await swipe(300, chips.y + chips.height / 2, 120, chips.y + chips.height / 2);
-    assert.equal(await hash(), '#estoque', 'filtros que rolam de lado não trocam de tela');
+    assert.equal(await hash(), '#conferencia', 'deslizar sobre os filtros troca de tela');
+    await nav(op, '#estoque');
     await op.focus('#q');
     const q = await op.locator('#q').boundingBox();
     await swipe(q.x + q.width - 20, q.y + q.height / 2, q.x + 20, q.y + q.height / 2);
@@ -976,6 +979,23 @@ try {
     fake.ownerPhones = 1;
     await op.reload(); await op.waitForFunction(() => !!window.__app);
     await op.waitForFunction(() => /Avisos ligados em 1 celular/.test(document.querySelector('#members')?.textContent || ''));
+  });
+
+  await step('categorias: Insumos, Medicamentos e Produtos aparecem todas sem arrastar (390x844)', async () => {
+    for (const [n, c, f] of [['Dipirona 1 g', 'Medicamentos', 'Farmácia'], ['Sculptra', 'Produtos', 'Galderma']]) {
+      await nav(op, '#novo');
+      await op.fill('#nm', n); await op.fill('#ct', c); await op.fill('#fn', f);
+      await op.fill('#qt', '10'); await op.fill('#mn', '5'); await op.check('#nd');
+      await op.click('#save'); await waitHash(op, '#produto/');
+    }
+    await op.setViewportSize({ width: 390, height: 844 });
+    await nav(op, '#estoque');
+    const chips = await op.locator('#cats .chip').allTextContents();
+    assert.deepEqual(chips.map(t => t.trim()), ['Todas', 'Insumos', 'Medicamentos', 'Produtos']);
+    const fora = await op.evaluate(() => [...document.querySelectorAll('.chips .chip')].filter(e => { const b = e.getBoundingClientRect(); return b.right > innerWidth + 1 || b.left < -1; }).map(e => e.textContent.trim()));
+    assert.deepEqual(fora, [], 'botões passando da tela');
+    await op.waitForTimeout(600);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'estoque-categorias.png') });
   });
 
   await step('dono tira o acesso do funcionário', async () => {

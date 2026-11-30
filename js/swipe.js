@@ -1,6 +1,6 @@
 // Deslizar o dedo para os lados troca de tela, em qualquer tela do app.
 // Esquerda (dedo vai para a esquerda) = próxima aba; direita = aba anterior ou "voltar".
-// Não atrapalha: rolagem vertical, campos de digitação, listas que rolam de lado (filtros),
+// Não atrapalha: rolagem vertical, campos de digitação, listas que rolam de lado,
 // leitor de código de barras, janelas abertas por cima e os gestos do próprio celular nas bordas.
 
 const MIN_DX = 60;        // distância mínima (px) para contar como deslizar
@@ -8,7 +8,7 @@ const RATIO = 1.4;        // precisa ser bem mais horizontal do que vertical
 const MAX_MS = 900;       // gesto rápido, não um arrastar demorado
 const EDGE = 22;          // no navegador, perto da borda o gesto é do sistema (voltar do Safari/Chrome)
 
-const SKIP = 'select, input[type=range], [contenteditable], video, canvas, .chips, .scanner, .overlay, [data-noswipe]';
+const SKIP = 'select, input[type=range], [contenteditable], video, canvas, .scanner, .overlay, [data-noswipe]';
 // campo de texto só bloqueia quando está sendo digitado (o dedo move o cursor/seleciona o texto);
 // passar o dedo por cima de um campo parado, numa tela cheia de campos, ainda troca de tela
 const TYPING = 'input, textarea';
