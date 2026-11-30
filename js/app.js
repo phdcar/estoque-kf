@@ -12,7 +12,7 @@ import { scanBarcode } from './scanner.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.4';
+export const APP_VERSION = '0.9.5';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -34,7 +34,7 @@ const fmtTime = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digi
 const fmtDateTime = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const byName = (a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-const DEFAULT_CATEGORIES = ['Insumos', 'Medicamentos'];
+const DEFAULT_CATEGORIES = ['Insumos', 'Medicamentos', 'Produtos'];
 
 function toast(msg) {
   for (const old of $$('.toast')) old.remove();
