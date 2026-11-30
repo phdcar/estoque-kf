@@ -985,17 +985,32 @@ try {
     for (const [n, c, f] of [['Dipirona 1 g', 'Medicamentos', 'Farmácia'], ['Sculptra', 'Produtos', 'Galderma']]) {
       await nav(op, '#novo');
       await op.fill('#nm', n); await op.fill('#ct', c); await op.fill('#fn', f);
-      await op.fill('#qt', '10'); await op.fill('#mn', '5'); await op.check('#nd');
+      await op.fill('#qt', c === 'Produtos' ? '2' : '10'); await op.fill('#mn', '5'); await op.check('#nd');
       await op.click('#save'); await waitHash(op, '#produto/');
     }
     await op.setViewportSize({ width: 390, height: 844 });
     await nav(op, '#estoque');
-    const chips = await op.locator('#cats .chip').allTextContents();
+    const chips = await op.locator('#cats .seg-b').allTextContents();
     assert.deepEqual(chips.map(t => t.trim()), ['Todas', 'Insumos', 'Medicamentos', 'Produtos']);
-    const fora = await op.evaluate(() => [...document.querySelectorAll('.chips .chip')].filter(e => { const b = e.getBoundingClientRect(); return b.right > innerWidth + 1 || b.left < -1; }).map(e => e.textContent.trim()));
+    const fora = await op.evaluate(() => [...document.querySelectorAll('#cats .seg-b, #filters .stat')].filter(e => { const b = e.getBoundingClientRect(); return b.right > innerWidth + 1 || b.left < -1; }).map(e => e.textContent.trim()));
     assert.deepEqual(fora, [], 'botões passando da tela');
+    // categorias numa linha só, nenhum texto cortado
+    const tops = await op.evaluate(() => [...new Set([...document.querySelectorAll('#cats .seg-b')].map(e => Math.round(e.getBoundingClientRect().top)))]);
+    assert.equal(tops.length, 1, 'categorias numa linha só');
+    const cortados = await op.evaluate(() => [...document.querySelectorAll('#cats .seg-b, #filters .stat span')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+    assert.deepEqual(cortados, [], 'texto cortado');
+    // o botão Novo fica no título, não flutua por cima da lista
+    assert.equal(await op.$('.fab'), null);
     await op.waitForTimeout(600);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'estoque-categorias.png') });
+    await op.click('#cats .seg-b[data-c=Produtos]');
+    await op.evaluate(() => window.__app.idle());
+    assert.match(await op.textContent('.title-row h2'), /\(1 de \d+\)/);
+    assert.equal(await op.locator('#plist li.prod').count(), 1);
+    await op.click('#add'); await waitHash(op, '#novo');
+    await nav(op, '#estoque');
+    await op.waitForTimeout(600);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'estoque-categoria-produtos.png') });
   });
 
   await step('dono tira o acesso do funcionário', async () => {

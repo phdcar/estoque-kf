@@ -12,7 +12,7 @@ import { scanBarcode } from './scanner.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.5';
+export const APP_VERSION = '0.9.6';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -715,7 +715,7 @@ function bindSuggest(q) {
 let pendingBarcode = '';
 let pendingName = ''; // nome sugerido pela base pública (versão 0.8.2)
 let category = '';
-const FILTERS = [['todos', 'Todos'], ['alerta', 'Abaixo do mínimo'], ['atencao', 'No limite'], ['ok', 'Em dia'], ['validade', 'Validade'], ['incompleto', 'Incompletos']];
+const FILTERS = [['todos', 'Todos'], ['alerta', 'Repor'], ['atencao', 'No limite'], ['ok', 'Em dia'], ['validade', 'Validade'], ['incompleto', 'Incompletos']];
 const matchFilter = (p, f) => f === 'alerta' ? isLow(p) : f === 'atencao' ? level(p) === 'atencao'
   : f === 'ok' ? level(p) === 'ok' : f === 'validade' ? ['vencido', 'vence-logo'].includes(expiryLevel(p, now())) : f === 'incompleto' ? missing(p).length > 0 : true;
 
@@ -731,17 +731,17 @@ async function viewList(filter = 'todos') {
     ${countBanner()}
     ${low.length ? `<div class="banner red" id="low-banner">${I.alert}<span>${low.length} ${low.length === 1 ? 'produto abaixo' : 'produtos abaixo'} do mínimo: ${low.map(p => esc(p.name)).join(', ')}</span></div>` : ''}
     <div class="eyebrow">Estoque</div>
-    <h2>Produtos <span class="muted" style="font-family:var(--sans);font-size:16px">(${S.products.length})</span></h2>
+    <div class="title-row"><h2>Produtos <span class="muted" style="font-family:var(--sans);font-size:16px">(${category ? `${base.length} de ${S.products.length}` : S.products.length})</span></h2>
+      <a href="#novo" class="btn add-btn" id="add">${I.plus}Novo</a></div>
     ${S.products.length ? `<div class="search-row">${S.products.length > 1 ? `<div class="search" id="q-box">${I.search}<input type="search" id="q" placeholder="Nome ou fornecedor" value="${esc(searchTerm)}" aria-label="Buscar produto" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="q-sug"></div>` : '<span></span>'}
       <button type="button" class="secondary small-btn" id="l-scan">${I.scan}Ler código</button><div class="suggest hidden" id="q-sug" role="listbox"></div></div>` : ''}
-    ${S.products.length ? `<div class="chips" id="filters">${FILTERS.map(([k, t]) =>
-      `<button type="button" class="chip ${k === filter ? 'on' : ''} ${k === 'alerta' ? 'red' : ''}" data-f="${k}">${t}<span class="c">${count(k)}</span></button>`).join('')}</div>` : ''}
-    ${cats.length > 1 ? `<div class="chips" id="cats"><button type="button" class="chip ${!category ? 'on' : ''}" data-c="">Todas</button>${cats.map(c =>
-      `<button type="button" class="chip ${c === category ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+    ${cats.length > 1 ? `<div class="seg" id="cats" role="tablist" aria-label="Categoria"><button type="button" role="tab" class="seg-b ${!category ? 'on' : ''}" data-c="">Todas</button>${cats.map(c =>
+      `<button type="button" role="tab" class="seg-b ${c === category ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+    ${S.products.length ? `<div class="stat-grid" id="filters">${FILTERS.map(([k, t]) => { const n = count(k);
+      return `<button type="button" class="stat ${n ? '' : 'zero'} ${k === filter ? 'on' : ''} ${k === 'alerta' && n ? 'red' : ''} ${k === 'validade' && n ? 'amber' : ''}" data-f="${k}"><b>${n}</b><span>${t}</span></button>`; }).join('')}</div>` : ''}
     ${S.products.length === 0 ? `<div class="card empty">${I.box}<p>Nenhum produto cadastrado ainda.</p><p>Toque em <b>Produto</b> para cadastrar o primeiro.</p></div>` : ''}
     ${S.products.length && !items.length ? `<div class="card empty">${I.ok}<p>Nenhum produto neste filtro.</p></div>` : ''}
-    <ul class="list" id="plist">${items.map(prodRow).join('')}</ul>
-    <a href="#novo" class="btn fab" id="add">${I.plus}Produto</a>`;
+    <ul class="list" id="plist">${items.map(prodRow).join('')}</ul>`;
   const applySearch = () => {
     const hits = new Set(searchProducts(S.products, searchTerm).map(p => p.id));
     const on = !!fold(searchTerm);
@@ -757,8 +757,8 @@ async function viewList(filter = 'todos') {
   };
   const q = $('#q');
   if (q) { q.oninput = () => { searchTerm = q.value; applySearch(); showSuggest(q); }; applySearch(); bindSuggest(q); }
-  $$('#filters .chip').forEach(b => { b.onclick = () => go(b.dataset.f === 'todos' ? '#estoque' : '#estoque/' + b.dataset.f); });
-  $$('#cats .chip').forEach(b => { b.onclick = () => { category = b.dataset.c; render(); }; });
+  $$('#filters .stat').forEach(b => { b.onclick = () => go(b.dataset.f === 'todos' ? '#estoque' : '#estoque/' + b.dataset.f); });
+  $$('#cats .seg-b').forEach(b => { b.onclick = () => { category = b.dataset.c; render(); }; });
   bindQty($('#plist'));
   await fillThumbs(main());
 }
