@@ -199,3 +199,50 @@ export function countPlan(products, moves, now = new Date(), isNear = () => fals
   const calm = info.filter(x => !hot.includes(x)).sort(byName);
   return { first: hot, later: calm };
 }
+
+// ---------- fornecedores (versão 0.9.9) ----------
+export const DEFAULT_LEAD = 7;      // sem prazo cadastrado nem histórico, um pedido é "atrasado" depois de 7 dias
+export const LEAD_SAMPLE = 6;       // média dos últimos 6 pedidos recebidos
+// prazo real de cada fornecedor: dias entre "pedido feito" e "recebido", média dos últimos pedidos
+export function leadTimes(orders) {
+  const by = new Map();
+  for (const o of orders) {
+    if (o.status !== 'recebido' || !o.receivedAt || !o.createdAt) continue;
+    const d = Math.max(0, (Date.parse(o.receivedAt) - Date.parse(o.createdAt)) / DAY);
+    if (!by.has(o.supplier)) by.set(o.supplier, []);
+    by.get(o.supplier).push({ at: o.receivedAt, d });
+  }
+  const out = new Map();
+  for (const [s, xs] of by) {
+    const last = xs.sort((a, b) => b.at.localeCompare(a.at)).slice(0, LEAD_SAMPLE);
+    const avg = last.reduce((n, x) => n + x.d, 0) / last.length;
+    out.set(s, { days: Math.max(1, Math.round(avg)), n: last.length });
+  }
+  return out;
+}
+// prazo que vale: o aprendido (se já houve pedido recebido); senão o cadastrado; senão null
+export function effectiveLead(supplier, learned, suppliers) {
+  const l = learned.get(supplier);
+  if (l) return { days: l.days, source: 'real', n: l.n };
+  const s = suppliers.find(x => x.name === supplier);
+  if (s && Number(s.leadDays) >= 1) return { days: Number(s.leadDays), source: 'cadastro', n: 0 };
+  return null;
+}
+// pedido em aberto passou do prazo? devolve dias de atraso (0 = no prazo)
+export function lateDays(order, leadDays, now = new Date()) {
+  if (order.status !== 'feito') return 0;
+  const age = Math.floor((now.getTime() - Date.parse(order.createdAt)) / DAY);
+  return Math.max(0, age - (leadDays || DEFAULT_LEAD));
+}
+// número de WhatsApp: só dígitos; número brasileiro sem DDI ganha 55
+export function normPhone(t) {
+  let d = String(t || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length === 10 || d.length === 11) d = '55' + d;
+  return /^\d{12,15}$/.test(d) ? d : null;
+}
+export const phoneText = d => {
+  const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(d || '');
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : d ? '+' + d : '';
+};
+export const whatsappTo = (phone, text) => `https://wa.me/${phone || ''}?text=` + encodeURIComponent(text);

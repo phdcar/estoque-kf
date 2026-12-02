@@ -43,15 +43,20 @@ export const buy = p => Math.max(need(p), Number(p.ideal) >= 1 ? Number(p.ideal)
 // forecast(p) -> { days, perDay } ou null (sem histórico suficiente).
 export const FORECAST_HORIZON = 10;
 export const ORDER_COVER = 30;
-export function shoppingList(products, { forecast = () => null, horizon = FORECAST_HORIZON, cover = ORDER_COVER } = {}) {
+// lead(supplier) -> dias de entrega (versão 0.9.9): o item entra quando acaba antes da entrega + margem,
+// e a quantidade cobre também os dias de espera.
+export const LEAD_MARGIN = 3;
+export function shoppingList(products, { forecast = () => null, horizon = FORECAST_HORIZON, cover = ORDER_COVER, lead = () => null } = {}) {
   const groups = new Map();
   for (const p of products) {
     const f = forecast(p);
-    const soon = f && f.days != null && f.days <= horizon && !(Number(p.min) >= 1 && isLow(p));
-    if (!isLow(p) && !soon) continue;
-    const byUse = f && f.perDay > 0 ? Math.ceil(f.perDay * cover) - Number(p.quantity) : 0;
-    const qty = Math.max(1, buy(p), byUse);
     const s = String(p.supplier || '').trim() || 'Sem fornecedor';
+    const L = Number(lead(s)) || 0;
+    const h = Math.max(horizon, L + LEAD_MARGIN);
+    const soon = f && f.days != null && f.days <= h && !(Number(p.min) >= 1 && isLow(p));
+    if (!isLow(p) && !soon) continue;
+    const byUse = f && f.perDay > 0 ? Math.ceil(f.perDay * (cover + L)) - Number(p.quantity) : 0;
+    const qty = Math.max(1, buy(p), byUse);
     if (!groups.has(s)) groups.set(s, []);
     groups.get(s).push({ id: p.id, name: p.name, quantity: Number(p.quantity), min: Number(p.min), ideal: Number(p.ideal) || null,
       need: qty, days: f ? f.days : null, perDay: f ? f.perDay : null, reason: isLow(p) ? 'baixo' : 'previsao' });

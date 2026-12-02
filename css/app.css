@@ -1038,3 +1038,30 @@ li.prod > .ping, body.glass li.prod > .ping { position: absolute; top: 18px; rig
 .o-total small { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--amber); }
 #rcv .row { align-items: flex-start; }
 .nd-note { min-height: 48px; display: flex; align-items: center; font-size: 14.5px; color: var(--muted); }
+
+/* fornecedores (versão 0.9.9) */
+.supplier .hd b small { display: block; margin-top: 3px; font-family: var(--sans); font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.order-tag.late { color: #F4B1A9; border-color: rgba(224,121,111,.55); background: rgba(224,121,111,.10); }
+.q.red { color: #F4B1A9; font-weight: 500; }
+a.late-banner { text-decoration: none; color: inherit; }
+a.late-banner b { display: block; }
+.sup-info p { margin: -4px 0 14px; }
+.sup-info a { color: var(--gold-hi); }
+.sp { padding: 14px 0 12px; border-bottom: 1px solid var(--hair, rgba(243,239,231,.08)); }
+.sp:first-child { padding-top: 2px; }
+.sp:last-child { border-bottom: 0; padding-bottom: 2px; }
+.sp-h b { font-family: var(--serif); font-weight: 500; font-size: 17px; color: #F6EFE2; }
+.sp-h small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.sp .row { align-items: flex-start; }
+.sp .row > div:first-child { flex: 1.7; }
+.sp .row label { margin-top: 10px; }
+.sp-st { display: block; min-height: 16px; margin-top: 6px; font-size: 12px; }
+.sp-st.ok { color: var(--green); } .sp-st.bad { color: #F4B1A9; }
+.sp.focus .sp-h b { color: var(--gold-hi); }
+
+/* 0.9.9: produto sem "caixa com" no pedido */
+.link-btn, .pi .uline .link-btn { appearance: none; background: none; box-shadow: none; border: 0; padding: 6px 0; min-height: 0; width: auto; color: var(--gold); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.link-btn:active { opacity: .6; }
+.box-f { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--gold-soft); font-size: 14px; color: var(--muted); }
+.box-f input { width: 64px; flex: 0 0 64px; text-align: center; padding: 8px 6px; min-height: 40px; }
+.box-f .bx-ok { margin-left: auto; }

@@ -1174,6 +1174,128 @@ try {
     await synced(op);
   });
 
+  await step('fornecedores: WhatsApp direto, prazo aprendido e aviso de pedido atrasado', async () => {
+    await op.setViewportSize({ width: 390, height: 844 });
+    await nav(op, '#ajustes');
+    await op.click('a[href="#fornecedores"]');
+    await waitHash(op, '#fornecedores');
+    const sp = n => op.locator('.sp', { has: op.locator('.sp-h b', { hasText: new RegExp(`^${n}$`) }) });
+    // Mercado Livre já teve um pedido recebido no mesmo dia: prazo real ~1 dia
+    assert.match(await sp('Mercado Livre').locator('.sp-h small').textContent(), /entrega real ~1 dia \(1 pedido\)/);
+    await sp('Cremer').locator('.sp-ph').fill('71 99999-8888');
+    await sp('Cremer').locator('.sp-ph').press('Enter');
+    await op.waitForFunction(() => /Salvo/.test([...document.querySelectorAll('.sp')].find(e => e.dataset.n === 'Cremer').querySelector('.sp-st').textContent));
+    assert.equal(await sp('Cremer').locator('.sp-ph').inputValue(), '(71) 99999-8888');
+    await sp('Cremer').locator('.sp-ld').fill('5');
+    await sp('Cremer').locator('.sp-ld').press('Enter');
+    await sp('Mercado Livre').locator('.sp-ph').fill('123');
+    await sp('Mercado Livre').locator('.sp-ph').press('Enter');
+    assert.match(await sp('Mercado Livre').locator('.sp-st').textContent(), /Número inválido/);
+    await op.evaluate(() => window.__app.idle());
+    await synced(op);
+    const f = fake.tables.fornecedores.find(x => x.id === 'Cremer');
+    assert.deepEqual([f.whatsapp, f.prazo_dias], ['5571999998888', 5]);
+    await op.evaluate(() => scrollTo(0, 0));
+    await op.waitForTimeout(300);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'fornecedores.png') });
+    // painel: prazo no fornecedor e WhatsApp abre direto na conversa
+    await nav(op, '#painel');
+    const grp = op.locator('.supplier', { hasText: 'Cremer' }).first();
+    assert.match(await grp.locator('.hd').textContent(), /entrega em ~5 dias/);
+    assert.match(await grp.locator('a', { hasText: 'WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/5571999998888\?text=/);
+    // pedido feito há 9 dias com prazo de 5: atrasado 4 dias
+    await grp.locator('[data-order]').click();
+    await waitHash(op, '#pedido/');
+    const oid = op.url().split('#pedido/')[1];
+    await op.evaluate(async id => {
+      const { db } = await import('./js/db.js');
+      const o = await db.get('orders', id);
+      await db.put('orders', { ...o, createdAt: new Date(Date.now() - 9 * 864e5).toISOString() });
+    }, oid);
+    await nav(op, '#estoque'); await nav(op, '#painel');
+    assert.match(await op.textContent('.late-banner'), /Pedido de Cremer atrasado/);
+    assert.match(await op.textContent('.supplier:has-text("Cremer") .order-tag'), /atrasado 4 dias/);
+    await op.waitForTimeout(400);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-atrasado.png') });
+    await nav(op, '#pedido/' + oid);
+    assert.match(await op.textContent('#sup-info'), /Atrasado 4 dias/);
+    assert.match(await op.textContent('#sup-info'), /WhatsApp \(71\) 99999-8888/);
+    assert.match(await op.locator('#o-wa').getAttribute('href'), /^https:\/\/wa\.me\/5571999998888\?text=/);
+    await op.waitForTimeout(900);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-atrasado-tela.png') });
+    // limpa: cancela o pedido de teste
+    await op.click('#o-cancel');
+    await waitHash(op, '#painel');
+    await synced(op);
+  });
+
+  await step('caixa no próprio pedido: produto sem "caixa com" vira 1 cx de 50 a R$ 149, estoque recebe 50 un', async () => {
+    await op.setViewportSize({ width: 390, height: 844 });
+    await nav(op, '#novo');
+    await op.fill('#nm', 'Soro fisiológico flaconete 10 ml');
+    await op.fill('#ct', 'Insumos');
+    await op.fill('#fn', 'AA Cirúrgica');
+    await op.fill('#qt', '0');
+    await op.fill('#mn', '10');
+    await op.fill('#id', '30');
+    await op.check('#nd');
+    await op.click('#save');
+    await waitHash(op, '#produto/');
+    await synced(op);
+    const sf = () => fake.tables.produtos.find(p => p.nome === 'Soro fisiológico flaconete 10 ml');
+    assert.equal(sf().unidades_caixa ?? null, null);
+    await nav(op, '#painel');
+    const row = op.locator('#shop .oi-row', { hasText: 'Soro fisiológico' });
+    await row.locator('input.n').fill('50');
+    await row.locator('input.n').press('Enter');
+    await op.evaluate(() => window.__app.idle());
+    await op.locator('.supplier', { hasText: 'AA Cirúrgica' }).locator('[data-order]').click();
+    await waitHash(op, '#pedido/');
+    await op.waitForSelector('#ped .pi');
+    const pi = op.locator('#ped .pi', { hasText: 'Soro fisiológico' });
+    assert.equal(await pi.locator('input.n').inputValue(), '50');
+    assert.equal(await pi.locator('.box-f').isHidden(), true);
+    await pi.locator('.box-ask').click();
+    await pi.locator('.bx-n').fill('50');
+    await op.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+    await op.waitForTimeout(300);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-no-pedido-pergunta.png') });
+    await pi.locator('.bx-ok').click();
+    await op.waitForFunction(() => /a caixa/.test(document.querySelector('#ped .pi .pp-l')?.textContent || ''));
+    await op.evaluate(() => window.__app.idle());
+    const pi2 = op.locator('#ped .pi', { hasText: 'Soro fisiológico' });
+    assert.equal(await pi2.locator('input.n').inputValue(), '1');
+    assert.match(await pi2.locator('.of').textContent(), /50 un/);
+    await pi2.locator('.pv').fill('149');
+    await pi2.locator('.pv').press('Enter');
+    await op.evaluate(() => window.__app.idle());
+    assert.match((await op.textContent('#o-total')).replace(/\s+/g, ' '), /R\$\s*149,00/);
+    await synced(op);
+    assert.equal(sf().unidades_caixa, 50);
+    const o = fake.tables.pedidos.find(x => x.fornecedor === 'AA Cirúrgica' && x.status === 'feito');
+    assert.deepEqual([o.itens[0].qtd, o.itens[0].caixa, o.itens[0].caixas], [50, 50, 1]);
+    await op.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+    await op.waitForTimeout(400);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-no-pedido.png') });
+    // recebe 1 caixa: estoque fica em 50 unidades (baixa continua por unidade)
+    await op.click('#o-rcv-open');
+    assert.equal(await op.inputValue('#rcv .r-q'), '1');
+    await op.click('#rcv button[type=submit]');
+    await waitHash(op, '#painel');
+    await synced(op);
+    assert.equal(sf().quantidade, 50);
+    assert.equal(Number(sf().preco), 2.98);
+    await nav(op, '#produto/' + sf().id);
+    assert.match((await op.textContent('.facts')).replace(/\s+/g, ' '), /1 caixa de 50/);
+    await op.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+    await op.evaluate(() => scrollTo(0, document.querySelector('.facts').getBoundingClientRect().top + scrollY - 140));
+    await op.waitForTimeout(300);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-no-estoque.png') });
+    await op.click('#del');
+    await waitHash(op, '#estoque');
+    await synced(op);
+  });
+
   await step('dono tira o acesso do funcionário', async () => {
     await nav(op, '#ajustes');
     await op.waitForSelector('#members [data-rm]');

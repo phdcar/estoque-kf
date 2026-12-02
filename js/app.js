@@ -7,12 +7,12 @@ import { I } from './icons.js';
 import * as cloud from './cloud.js';
 import { startAmbient, skyState, PERIOD_NAME, tapURI } from './ambient.js';
 import { consumption, forecastDays, suggestLevels, rateText, forecastText, withQuantity, addLot, lotsTotal, sortedLots,
-  expiriesByMonth, stockValue, monthSummary, monthKey, brl, orderText, whatsappUrl, priceHistory, priceTrend, priceBySupplier, pctText, countPlan } from './insights.js';
+  expiriesByMonth, stockValue, monthSummary, monthKey, brl, orderText, whatsappUrl, priceHistory, priceTrend, priceBySupplier, pctText, countPlan, leadTimes, effectiveLead, lateDays, normPhone, phoneText, whatsappTo, DEFAULT_LEAD } from './insights.js';
 import { scanBarcode } from './scanner.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.8';
+export const APP_VERSION = '0.9.9';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -75,10 +75,20 @@ async function load() {
   S.counts = await db.all('counts');
   S.moves = (await db.all('moves')).sort((a, b) => a.at.localeCompare(b.at));
   S.orders = (await db.all('orders')).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  S.suppliers = await db.all('suppliers');
+  S.leads = leadTimes(S.orders);
   S.cons = new Map(S.products.map(p => [p.id, consumption(S.moves, p.id, now())]));
   updateBadge();
   ensurePush();
 }
+
+// ---------- fornecedores (versão 0.9.9) ----------
+const supOf = name => S.suppliers.find(x => x.name === name) || null;
+const leadOf = name => effectiveLead(name, S.leads, S.suppliers);
+const phoneOf = name => supOf(name)?.phone || '';
+const supWa = (name, text) => whatsappTo(phoneOf(name), text);
+const leadText = l => !l ? '' : l.source === 'real' ? `entrega em ~${plural(l.days, 'dia', 'dias')} (média de ${plural(l.n, 'pedido', 'pedidos')})` : `entrega em ~${plural(l.days, 'dia', 'dias')}`;
+const lateOf = o => lateDays(o, leadOf(o.supplier)?.days, now());
 
 // ---------- movimentos de estoque ----------
 // Toda mudança de quantidade gera um movimento (para consumo, previsão, custo e relatório).
@@ -260,7 +270,7 @@ function renderChrome(r) {
     ...(isOwner() ? [['historico', I.calendar, 'Relatórios']] : []),
     ['ajustes', I.gear, 'Ajustes'],
   ];
-  const active = k => r.name === k || (k === 'estoque' && ['produto', 'novo', 'editar', 'codigo'].includes(r.name)) || (k === 'historico' && r.name === 'precos');
+  const active = k => r.name === k || (k === 'estoque' && ['produto', 'novo', 'editar', 'codigo'].includes(r.name)) || (k === 'historico' && r.name === 'precos') || (k === 'painel' && r.name === 'pedido') || (k === 'ajustes' && r.name === 'fornecedores');
   tabs.innerHTML = items.map(([k, ico, label, badge]) =>
     `<a href="#${k}" class="${active(k) ? 'on' : ''} ${lk && k !== 'conferencia' ? 'disabled' : ''}" data-tab="${k}"
       ${active(k) ? 'aria-current="page"' : ''}>${ico}${label}${badge ? `<span class="dot">${badge}</span>` : ''}</a>`).join('');
@@ -306,6 +316,7 @@ async function doRender() {
     case 'historico': return isOwner() ? viewHistory() : viewDashboard();
     case 'precos': return isOwner() ? viewPrices() : viewDashboard();
     case 'ajustes': return viewSettings();
+    case 'fornecedores': return viewSuppliers(decodeURIComponent(r.arg || ''));
     default: return viewDashboard();
   }
 }
@@ -567,6 +578,15 @@ function sinceStrip() {
   return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'segunda-feira' : 'segundas-feiras'} sem conferir o estoque</strong><small>${lastTxt(st.last)}</small></div></div>`;
 }
 
+// pedidos que passaram do prazo de entrega do fornecedor (versão 0.9.9)
+function lateBanner() {
+  const late = S.orders.filter(o => o.status === 'feito' && lateOf(o) > 0);
+  if (!late.length) return '';
+  const o = late[0];
+  return `<a class="banner red late-banner" href="#pedido/${o.id}">${I.clock}<span><b>${late.length === 1 ? `Pedido de ${esc(o.supplier)} atrasado` : `${late.length} pedidos atrasados`}</b>
+    ${late.length === 1 ? `Feito há ${plural(Math.floor((now() - Date.parse(o.createdAt)) / 864e5), 'dia', 'dias')}; a entrega costuma levar ${plural(leadOf(o.supplier)?.days || DEFAULT_LEAD, 'dia', 'dias')}. Cobre o fornecedor.` : late.map(x => esc(x.supplier)).join(', ') + '. Cobre os fornecedores.'}</span></a>`;
+}
+
 // ---------- tela: painel (radar) ----------
 async function viewDashboard() {
   const sm = summary(S.products, now());
@@ -574,7 +594,7 @@ async function viewDashboard() {
   const alerts = S.products.filter(isLow).sort((a, b) => (a.quantity - a.min) - (b.quantity - b.min) || byName(a, b));
   const atn = S.products.filter(p => level(p) === 'atencao').sort(byName);
   const inc = S.products.filter(p => missing(p).length).sort(byName);
-  const list = shoppingList(S.products, { forecast: forecastOf });
+  const list = shoppingList(S.products, { forecast: forecastOf, lead: s => leadOf(s)?.days });
   const openOrders = S.orders.filter(o => o.status === 'feito');
   // quantidade do pedido (versão 0.9.7): a sugestão do app pode ser ajustada para mais ou para menos.
   // Antes do pedido, o ajuste fica guardado neste aparelho; depois do pedido, muda o próprio pedido.
@@ -585,7 +605,7 @@ async function viewDashboard() {
   // com caixa (produto com "caixa com N"), o pedido pode ser em caixas; o estoque segue em unidades
   const chosen = (g, i) => orderChoice(openOf(g.supplier), i, boxOf(S.products.find(x => x.id === i.id)));
   const picked = g => g.items.map(i => ({ ...i, pick: chosen(g, i) })).filter(i => i.pick.units > 0);
-  const waHref = g => whatsappUrl(orderText(g.supplier, picked(g).map(i => i.pick.cx
+  const waHref = g => supWa(g.supplier, orderText(g.supplier, picked(g).map(i => i.pick.cx
     ? { qty: `${i.pick.q} cx`, name: `${i.name} (caixa com ${i.pick.box})` } : { qty: i.pick.q, name: i.name }), now()));
   const months = expiriesByMonth(S.products, now(), 6);
   const h = now().getHours();
@@ -600,6 +620,7 @@ async function viewDashboard() {
       <div class="orn" aria-hidden="true"><i></i><b></b><i></i></div>
     </div>
     ${countBanner()}
+    ${lateBanner()}
     ${pushCard()}
     <section class="radar-card" aria-label="Radar de estoque">
       <div class="face-tap" aria-hidden="true"><div class="shB"><div class="shP"></div></div></div>
@@ -629,10 +650,10 @@ async function viewDashboard() {
     <div class="card" id="shop">
       ${list.map(g => `
         <div class="supplier">
-          <div class="hd"><b>${esc(g.supplier)}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
+          <div class="hd"><b>${esc(g.supplier)}${leadOf(g.supplier) ? `<small>${leadText(leadOf(g.supplier))}</small>` : ''}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
           ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
           ${(() => { const o = openOf(g.supplier);
-            return o ? `<a class="order-tag" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ver pedido</a>`
+            return o ? `<a class="order-tag ${lateOf(o) ? 'late' : ''}" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ${lateOf(o) ? `atrasado ${plural(lateOf(o), 'dia', 'dias')}` : 'ver pedido'}</a>`
               : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
                 <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
         </div>`).join('')}
@@ -640,7 +661,7 @@ async function viewDashboard() {
     </div>` : ''}
 
     ${openOrders.length ? `<h3>Pedidos em andamento (${openOrders.length})</h3>
-    <div class="card orders">${openOrders.map(o => `<a class="it" href="#pedido/${o.id}"><span>${esc(o.supplier)}<small>${plural(o.items.length, 'item', 'itens')} · feito em ${fmtDay(ymd(new Date(o.createdAt)))} por ${esc(o.createdBy || '—')}</small></span><span class="q gold">Receber</span></a>`).join('')}</div>` : ''}
+    <div class="card orders">${openOrders.map(o => `<a class="it" href="#pedido/${o.id}"><span>${esc(o.supplier)}<small>${plural(o.items.length, 'item', 'itens')} · feito em ${fmtDay(ymd(new Date(o.createdAt)))} por ${esc(o.createdBy || '—')}</small></span>${lateOf(o) ? `<span class="q red">Atrasado ${plural(lateOf(o), 'dia', 'dias')}</span>` : '<span class="q gold">Receber</span>'}</a>`).join('')}</div>` : ''}
 
     ${months.length ? `<h3>Vencimentos por mês</h3>
     <div class="card months">${months.map(m => `<div class="month ${m.overdue ? 'over' : ''}"><div class="mh"><b>${m.overdue ? 'Já vencidos' : cap(monthName(m.month))}</b><span>${plural(m.items.reduce((n, i) => n + i.qty, 0), 'unidade', 'unidades')}</span></div>
@@ -1057,6 +1078,13 @@ function bindProductExtras(p) {
 }
 
 // ---------- tela: pedido de compra ----------
+function supInfoHtml(o) {
+  const l = leadOf(o.supplier), late = lateOf(o), ph = phoneOf(o.supplier);
+  const bits = [ph ? `WhatsApp ${phoneText(ph)}` : 'Sem WhatsApp cadastrado', l ? leadText(l) : ''].filter(Boolean);
+  return `${late ? `<div class="banner red">${I.clock}<span>Atrasado ${plural(late, 'dia', 'dias')}. Cobre o fornecedor.</span></div>` : ''}
+    <p class="small muted">${bits.join(' · ')}${isOwner() ? ` · <a href="#fornecedores/${encodeURIComponent(o.supplier)}">${ph ? 'editar' : 'cadastrar'}</a>` : ''}</p>`;
+}
+
 async function viewOrder(id) {
   const o = S.orders.find(x => x.id === id);
   if (!o) return go('#painel');
@@ -1093,7 +1121,9 @@ async function viewOrder(id) {
         </div>
         <label class="pp"><span class="pp-l">Valor pago${cx ? ' a caixa' : ' a unidade'}</span><span class="pp-f"><i>R$</i><input class="pv" type="text" inputmode="decimal" maxlength="12" placeholder="0,00" value="${i.price != null ? fmtMoney(Number(i.price) * (cx ? i.box : 1)) : ''}" aria-label="Valor pago de ${esc(i.name)}"></span></label>
       </div>
-      ${p && boxOf(p) || i.box ? `<div class="uline">${unitSeg(i.box || boxOf(p), cx)}<span class="eq">${p ? `tem ${p.quantity} un` : ''}</span></div>` : p ? `<div class="uline"><span class="eq">tem ${p.quantity} un</span></div>` : '<div class="uline"><span class="eq">produto excluído</span></div>'}
+      ${p && boxOf(p) || i.box ? `<div class="uline">${unitSeg(i.box || boxOf(p), cx)}<span class="eq">${p ? `tem ${p.quantity} un` : ''}</span></div>` : p ? `<div class="uline"><button type="button" class="link-btn box-ask">Veio em caixa?</button><span class="eq">tem ${p.quantity} un</span></div>
+        <div class="box-f hidden"><span>Caixa com</span><input class="bx-n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="50" aria-label="Unidades por caixa de ${esc(i.name)}"><span>unidades</span><button type="button" class="small-btn bx-ok">Usar</button></div>`
+        : '<div class="uline"><span class="eq">produto excluído</span></div>'}
     </div>`;
   };
   main().innerHTML = `
@@ -1102,11 +1132,12 @@ async function viewOrder(id) {
     <div class="sup-row"><h2 id="o-sup-n">${esc(o.supplier)}</h2>
       <label class="sup-pick">Trocar<select id="o-sup" aria-label="Fornecedor do pedido">${suppliers.map(s => `<option ${s === o.supplier ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
     <p class="lead small">Feito em ${fmtDateTime(o.createdAt)} por ${esc(o.createdBy || '—')}.</p>
+    <div class="sup-info" id="sup-info">${supInfoHtml(o)}</div>
     <div class="card order-items" id="ped">
       ${o.items.map(itemHtml).join('')}
       <div class="o-total" id="o-total">${totalHtml(o.items)}</div>
     </div>
-    <p><a class="btn secondary block" id="o-wa" target="_blank" rel="noopener" href="${whatsappUrl(orderText(o.supplier, o.items.map(orderLine), new Date(o.createdAt)))}">${I.chat}Enviar pelo WhatsApp</a></p>
+    <p><a class="btn secondary block" id="o-wa" target="_blank" rel="noopener" href="${supWa(o.supplier, orderText(o.supplier, o.items.map(orderLine), new Date(o.createdAt)))}">${I.chat}Enviar pelo WhatsApp</a></p>
     <p><button type="button" class="block" id="o-rcv-open">${I.inbox}Receber mercadoria</button></p>
     <form id="rcv" class="card order-items hidden" novalidate>
       <p class="small muted" style="margin:0 0 4px">Confira o que chegou e a validade de cada item. Tudo entra no estoque de uma vez, com o valor pago.</p>
@@ -1149,7 +1180,8 @@ async function viewOrder(id) {
       if (seg) $$('button', seg).forEach(b => { const on = (b.dataset.u === 'cx') === cx; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     }
     $('#o-total').innerHTML = totalHtml(o.items);
-    $('#o-wa').href = whatsappUrl(orderText(o.supplier, o.items.map(orderLine), new Date(o.createdAt)));
+    $('#o-wa').href = supWa(o.supplier, orderText(o.supplier, o.items.map(orderLine), new Date(o.createdAt)));
+    $('#sup-info').innerHTML = supInfoHtml(o);
   };
   const setQty = (it, n) => {
     n = Math.max(0, Math.min(9999, n));
@@ -1182,6 +1214,26 @@ async function viewOrder(id) {
     inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
     inp.addEventListener('change', () => { const n = Math.round(Number(inp.value)) || 0; save(c => setQty(c.items[k], n)); });
+    // produto sem "caixa com": informar aqui mesmo quantas unidades vêm na caixa (grava no cadastro e passa o item para caixas)
+    const ask = $('.box-ask', el), bf = $('.box-f', el);
+    if (ask) {
+      const bn = $('.bx-n', bf);
+      ask.onclick = () => { bf.classList.toggle('hidden'); if (!bf.classList.contains('hidden')) bn.focus(); };
+      bn.addEventListener('input', () => { bn.value = bn.value.replace(/\D/g, '').slice(0, 5); });
+      const use = async () => {
+        const n = Number(bn.value);
+        if (!(Number.isInteger(n) && n >= 2)) { toast('Informe quantas unidades vêm na caixa (2 ou mais).'); bn.focus(); return; }
+        const cur = await db.get('products', o.items[k].id);
+        if (!cur) return;
+        await db.put('products', touch({ ...cur, perBox: n }));
+        await save(c => { const it = c.items[k]; const b = Math.max(1, inBoxes(Number(it.qty) || n, n)); Object.assign(it, { box: n, boxes: b, qty: b * n }); });
+        cloud.syncSoon();
+        toast(`${o.items[k].name}: caixa com ${n} unidades.`);
+        render();
+      };
+      $('.bx-ok', bf).onclick = use;
+      bn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); use(); } });
+    }
     const pv = $('.pv', el);
     pv.addEventListener('focus', () => pv.select());
     pv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pv.blur(); } });
@@ -1277,7 +1329,7 @@ async function viewProduct(id) {
         <button data-v="orig">Foto original</button>
       </div>` : `<p class="small muted" style="text-align:center;margin:0">Desenho ilustrativo. Edite o produto para colocar uma foto.</p>`}
     <div class="facts">
-      <div><span>Quantidade</span><b class="${isLow(p) ? 'red' : ''}" id="f-qt">${p.quantity}</b></div>
+      <div><span>Quantidade</span><b class="${isLow(p) ? 'red' : ''}" id="f-qt">${p.quantity}</b>${boxOf(p) ? `<small class="bx">${Number(p.quantity) % boxOf(p) ? `≈ ${(Number(p.quantity) / boxOf(p)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}` : Number(p.quantity) / boxOf(p)} ${Number(p.quantity) / boxOf(p) === 1 ? 'caixa' : 'caixas'} de ${boxOf(p)}</small>` : ''}</div>
       <div><span>Alerta (mínimo)</span><b ${Number(p.min) >= 1 ? '' : 'class="miss"'}>${Number(p.min) >= 1 ? p.min : 'Não definido'}</b></div>
       <div><span>Estoque ideal</span><b class="${Number(p.ideal) >= 1 ? '' : 'sm muted'}">${Number(p.ideal) >= 1 ? p.ideal : '—'}</b></div>
       <div><span>Comprar</span><b class="${isLow(p) ? 'red' : 'sm muted'}">${isLow(p) ? buy(p) : buy(p) ? `${buy(p)} <small>até o ideal</small>` : 'Nada agora'}</b></div>
@@ -1954,6 +2006,58 @@ async function viewPrices() {
   });
 }
 
+// ---------- tela: fornecedores (versão 0.9.9) ----------
+async function viewSuppliers(focus) {
+  const cmp = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+  const names = [...new Set([...S.products.map(p => String(p.supplier || '').trim()), ...S.suppliers.map(x => x.name), ...S.orders.filter(o => o.status === 'feito').map(o => o.supplier)].filter(Boolean))].sort(cmp);
+  const owner = isOwner();
+  const row = n => {
+    const x = supOf(n), real = S.leads.get(n), np = S.products.filter(p => String(p.supplier || '').trim() === n).length;
+    const sub = [plural(np, 'produto', 'produtos'), real ? `entrega real ~${plural(real.days, 'dia', 'dias')} (${plural(real.n, 'pedido', 'pedidos')})` : 'ainda sem pedido recebido'].join(' · ');
+    return `<div class="sp" data-n="${esc(n)}">
+      <div class="sp-h"><b>${esc(n)}</b><small>${sub}</small></div>
+      <div class="row">
+        <div><label>WhatsApp</label><input class="sp-ph" type="text" inputmode="tel" autocomplete="off" maxlength="20" placeholder="DDD e número" value="${esc(phoneText(x?.phone || ''))}" ${owner ? '' : 'disabled'}></div>
+        <div><label>Prazo de entrega</label><div class="sfx"><input class="sp-ld" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="${real ? real.days : '—'}" value="${x?.leadDays || ''}" ${owner ? '' : 'disabled'}><span>dias</span></div></div>
+      </div>
+      <small class="sp-st" aria-live="polite"></small>
+    </div>`;
+  };
+  main().innerHTML = `
+    <a class="back" href="#ajustes">${I.back}Ajustes</a>
+    <div class="eyebrow">Compras</div>
+    <h2>Fornecedores</h2>
+    <p class="small muted">Com o WhatsApp cadastrado, o pedido abre direto na conversa do fornecedor. O prazo informado vale até o primeiro pedido recebido; depois, o app usa a média real de entrega dos últimos pedidos e avisa a hora de pedir.</p>
+    ${names.length ? `<div class="card sp-list">${names.map(row).join('')}</div>` : `<div class="card empty"><p>Os fornecedores aparecem aqui quando houver produtos cadastrados.</p></div>`}`;
+  if (!owner) return;
+  for (const el of $$('.sp')) {
+    const n = el.dataset.n, st = $('.sp-st', el), ph = $('.sp-ph', el), ld = $('.sp-ld', el);
+    const save = async () => {
+      const phone = normPhone(ph.value);
+      if (phone === null) { st.textContent = 'Número inválido. Use DDD e número, por exemplo (71) 99999-8888.'; st.className = 'sp-st bad'; return; }
+      const lt = ld.value.trim();
+      if (lt && !(/^\d+$/.test(lt) && Number(lt) >= 1 && Number(lt) <= 120)) { st.textContent = 'Prazo: de 1 a 120 dias.'; st.className = 'sp-st bad'; return; }
+      const cur = (await db.get('suppliers', n)) || { name: n };
+      const next = { ...cur, phone, leadDays: lt ? Number(lt) : null, updatedAt: new Date().toISOString(), _dirty: true };
+      if ((cur.phone || '') === next.phone && (cur.leadDays ?? null) === next.leadDays) { st.textContent = ''; return; }
+      await db.put('suppliers', next);
+      const k = S.suppliers.findIndex(x => x.name === n);
+      if (k >= 0) S.suppliers[k] = next; else S.suppliers.push(next);
+      cloud.syncSoon();
+      if (phone) ph.value = phoneText(phone);
+      st.textContent = 'Salvo'; st.className = 'sp-st ok';
+    };
+    ph.addEventListener('change', save);
+    ld.addEventListener('input', () => { ld.value = ld.value.replace(/\D/g, '').slice(0, 3); });
+    ld.addEventListener('change', save);
+    for (const i of [ph, ld]) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+  }
+  if (focus) {
+    const el = $$('.sp').find(x => x.dataset.n === focus);
+    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('focus'); }
+  }
+}
+
 async function viewSettings() {
   main().innerHTML = `
     <div class="eyebrow">Ajustes</div>
@@ -1982,6 +2086,11 @@ async function viewSettings() {
         <div class="hint">Passado esse horário sem conferência, ela aparece como atrasada e você recebe um aviso no celular e por e-mail. Segunda-feira que terminar sem conferência precisa de justificativa do funcionário.</div>
         <p style="margin-bottom:0"><button class="block">Salvar conferência</button></p>
       </form>
+    </div>
+    <h3>Fornecedores</h3>
+    <div class="card small">
+      <p style="margin-top:0" class="muted">WhatsApp de cada fornecedor, para o pedido abrir direto na conversa, e o prazo de entrega. O app aprende o prazo real a cada pedido recebido.</p>
+      <a class="btn secondary block" href="#fornecedores">${I.cart}Fornecedores</a>
     </div>
     <h3>Pessoas com acesso</h3>
     <div class="card"><div id="members" class="small muted">Carregando…</div></div>` : ''}
