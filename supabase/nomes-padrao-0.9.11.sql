@@ -76,3 +76,20 @@ commit;
 
 select (select count(*) from public.produtos where not excluido) as produtos,
        (select string_agg(distinct fornecedor, ', ' order by fornecedor) from public.produtos where not excluido) as fornecedores;
+
+-- Ajuste pedido pelo dono no mesmo dia (já aplicado): os dois anestésicos com o mesmo nome-base,
+-- grafia da marca Xylestesin, e o nome Angélica com acento.
+begin;
+create temp table _n(antigo text primary key, novo text) on commit drop;
+insert into _n values ('Anestésico Xilestesin sem Vaso', 'Anestésico Xylestesin sem Vaso'), ('Xilestesin com Vaso', 'Anestésico Xylestesin com Vaso');
+update public.produtos p set nome = n.novo, atualizado_em = now(), atualizado_por = 'Padrão de nomes 0.9.11' from _n n where p.nome = n.antigo;
+update public.movimentos m set produto = n.novo from _n n where m.produto = n.antigo;
+update public.pedidos o set itens = (select jsonb_agg(case when n.novo is not null then i || jsonb_build_object('nome', n.novo) else i end order by ord)
+    from jsonb_array_elements(o.itens) with ordinality as e(i, ord) left join _n n on n.antigo = i->>'nome'), atualizado_em = now()
+ where exists (select 1 from jsonb_array_elements(o.itens) i join _n n on n.antigo = i->>'nome');
+update public.membros set nome = 'Angélica Santana de Lima' where nome = 'Angelica Santana de Lima';
+update public.movimentos set por_nome = 'Angélica Santana de Lima' where por_nome = 'Angelica Santana de Lima';
+update public.conferencias set por_nome = 'Angélica Santana de Lima' where por_nome = 'Angelica Santana de Lima';
+update public.pedidos set criado_por = 'Angélica Santana de Lima' where criado_por = 'Angelica Santana de Lima';
+update public.pedidos set recebido_por = 'Angélica Santana de Lima' where recebido_por = 'Angelica Santana de Lima';
+commit;
