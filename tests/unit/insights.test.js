@@ -137,3 +137,35 @@ test('ordem da conferência: perto do mínimo e mais usados primeiro', async () 
   assert.deepEqual(plan.later.map(x => x.p.id), ['d', 'e']);
   assert.equal(plan.first[2].moved7, true);
 });
+
+import { leadTimes, effectiveLead, lateDays, normPhone, phoneText, whatsappTo, DEFAULT_LEAD } from '../../js/insights.js';
+
+test('fornecedor: prazo real é a média dos pedidos recebidos; cadastro só vale sem histórico', () => {
+  const o = (sup, made, got, status = 'recebido') => ({ supplier: sup, status, createdAt: made, receivedAt: got });
+  const lt = leadTimes([o('Galderma', '2026-11-01T10:00:00Z', '2026-11-05T10:00:00Z'), o('Galderma', '2026-11-10T10:00:00Z', '2026-11-16T10:00:00Z'),
+    o('Galderma', '2026-11-20T10:00:00Z', null, 'feito'), o('Cremer', '2026-11-01T10:00:00Z', '2026-11-01T15:00:00Z')]);
+  assert.deepEqual(lt.get('Galderma'), { days: 5, n: 2 });
+  assert.deepEqual(lt.get('Cremer'), { days: 1, n: 1 });            // mesmo dia conta como 1
+  const sups = [{ name: 'Galderma', leadDays: 10 }, { name: 'Victa', leadDays: 4 }];
+  assert.deepEqual(effectiveLead('Galderma', lt, sups), { days: 5, source: 'real', n: 2 });
+  assert.deepEqual(effectiveLead('Victa', lt, sups), { days: 4, source: 'cadastro', n: 0 });
+  assert.equal(effectiveLead('Outro', lt, sups), null);
+});
+
+test('pedido atrasado: passou do prazo (7 dias sem prazo)', () => {
+  const now = new Date('2026-12-10T12:00:00Z');
+  const o = { status: 'feito', createdAt: '2026-12-01T12:00:00Z' };
+  assert.equal(lateDays(o, 5, now), 4);
+  assert.equal(lateDays(o, null, now), 9 - DEFAULT_LEAD);
+  assert.equal(lateDays(o, 12, now), 0);
+  assert.equal(lateDays({ ...o, status: 'recebido' }, 1, now), 0);
+});
+
+test('WhatsApp do fornecedor: número normalizado e link direto', () => {
+  assert.equal(normPhone('(71) 99999-8888'), '5571999998888');
+  assert.equal(normPhone('+55 71 3333-4444'), '557133334444');
+  assert.equal(normPhone(''), '');
+  assert.equal(normPhone('123'), null);
+  assert.equal(phoneText('5571999998888'), '(71) 99999-8888');
+  assert.equal(whatsappTo('5571999998888', 'oi'), 'https://wa.me/5571999998888?text=oi');
+});

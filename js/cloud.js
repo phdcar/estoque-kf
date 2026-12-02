@@ -118,6 +118,8 @@ const fromRemoteOrder = r => ({
   id: r.id, supplier: r.fornecedor, items: (r.itens || []).map(i => ({ id: i.id, name: i.nome, qty: i.qtd, price: i.preco ?? null, received: i.recebido ?? undefined, ...(i.caixa ? { box: i.caixa, boxes: i.caixas } : {}) })), status: r.status, createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
   receivedAt: r.recebido_em ? new Date(r.recebido_em).toISOString() : null, receivedBy: r.recebido_por, updatedAt: new Date(r.atualizado_em).toISOString(),
 });
+const toRemoteSupplier = s => ({ id: s.name, whatsapp: s.phone || null, prazo_dias: Number(s.leadDays) >= 1 ? Number(s.leadDays) : null, atualizado_em: s.updatedAt });
+const fromRemoteSupplier = r => ({ name: r.id, phone: r.whatsapp || '', leadDays: r.prazo_dias ?? null, updatedAt: new Date(r.atualizado_em).toISOString() });
 const toRemoteCount = c => ({
   id: c.id, dia: c.date, feita_em: c.at, por_nome: c.by, por_papel: c.role, itens: c.items || [],
   justificativa: c.justification || null, dias: c.days || null,
@@ -137,10 +139,11 @@ export async function countPending() {
   const cs = await db.all('counts');
   const cfg = await db.get('settings', 'scheduleDirty');
   const os = await db.all('orders');
+  const ss = await db.all('suppliers');
   // movimentos vão junto com o produto (não contam como pendência à parte)
   const ms = (await db.all('moves')).filter(m => m._dirty && !ps.some(p => p.id === m.productId && p._dirty));
   return ps.filter(p => p._dirty || p._photoDirty).length + cs.filter(c => c._dirty).length + (cfg ? 1 : 0)
-    + ms.length + os.filter(o => o._dirty).length;
+    + ms.length + os.filter(o => o._dirty).length + ss.filter(x => x._dirty).length;
 }
 
 export function requestSync() {
@@ -178,12 +181,14 @@ async function syncOnce() {
     await pushCounts();
     await pushMoves();
     await pushOrders();
+    await pushSuppliers();
     // 3) baixa o que mudou
     changed = (await pullConfig()) || changed;
     changed = (await pullProducts()) || changed;
     changed = (await pullCounts()) || changed;
     changed = (await pullMoves()) || changed;
     changed = (await pullOrders()) || changed;
+    changed = (await pullSuppliers()) || changed;
     changed = (await downloadPhotos()) || changed;
     state.status = 'ok';
     state.error = null;
@@ -267,6 +272,30 @@ async function pushOrders() {
     const cur = await db.get('orders', o.id);
     if (cur && cur.updatedAt === o.updatedAt) { delete cur._dirty; await db.put('orders', cur); }
   }
+}
+
+async function pushSuppliers() {
+  const dirty = (await db.all('suppliers')).filter(x => x._dirty);
+  for (const x of dirty) {
+    const { error } = await sb().from('fornecedores').upsert(toRemoteSupplier(x), { onConflict: 'id' });
+    if (error) throw error;
+    const cur = await db.get('suppliers', x.name);
+    if (cur && cur.updatedAt === x.updatedAt) { delete cur._dirty; await db.put('suppliers', cur); }
+  }
+}
+
+async function pullSuppliers() {
+  const rows = await pullTable('fornecedores', 'pull-fornecedores');
+  let changed = false;
+  for (const r of rows) {
+    const remote = fromRemoteSupplier(r);
+    const local = await db.get('suppliers', remote.name);
+    if (local && local._dirty && Date.parse(local.updatedAt) > Date.parse(remote.updatedAt)) continue;
+    if (local && local.updatedAt === remote.updatedAt) continue;
+    await db.put('suppliers', remote);
+    changed = true;
+  }
+  return changed;
 }
 
 async function pullMoves() {
@@ -374,7 +403,7 @@ export function startAuto() {
   if (CONFIG.realtime) {
     try {
       channel = sb().channel('kf-estoque');
-      for (const table of ['produtos', 'conferencias', 'config', 'movimentos', 'pedidos']) {
+      for (const table of ['produtos', 'conferencias', 'config', 'movimentos', 'pedidos', 'fornecedores']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, syncSoon);
       }
       channel.subscribe();

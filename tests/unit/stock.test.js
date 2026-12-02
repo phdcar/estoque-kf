@@ -127,3 +127,12 @@ test('busca com prévia: sem acento, parte do nome, melhores primeiro (versão 0
   assert.deepEqual(names('  '), []);
   assert.deepEqual(names('xyz'), []);
 });
+
+test('pedido sugerido com prazo do fornecedor: entra antes e cobre a espera', () => {
+  const p = { id: 'a', name: 'Kysse', quantity: 10, min: 2, supplier: 'Galderma' };
+  const fc = { days: 12, perDay: 1 };          // acaba em 12 dias
+  assert.equal(shoppingList([p], { forecast: () => fc }).length, 0);                       // horizonte padrão 10
+  const l = shoppingList([p], { forecast: () => fc, lead: s => (s === 'Galderma' ? 10 : null) }); // entrega 10 + margem 3
+  assert.equal(l.length, 1);
+  assert.equal(l[0].items[0].need, 30 + 10 - 10);                                         // 30 dias + 10 de espera − estoque
+});

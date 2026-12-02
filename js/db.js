@@ -1,6 +1,6 @@
 // Armazenamento local (IndexedDB). Tudo fica no aparelho até a etapa de sincronização.
 const DB_NAME = 'estoque-kf';
-const DB_VER = 2;
+const DB_VER = 3;
 let dbPromise;
 
 function openDB() {
@@ -17,6 +17,8 @@ function openDB() {
         // versão 0.7: movimentos (entradas, saídas, perdas...) e pedidos de compra
         mk('moves', { keyPath: 'id' });
         mk('orders', { keyPath: 'id' });
+        // versão 0.9.9: fornecedores (WhatsApp e prazo de entrega)
+        mk('suppliers', { keyPath: 'name' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -51,8 +53,8 @@ export const db = {
   }),
   clearStore: (store) => run(store, 'readwrite', t => t.objectStore(store).clear()),
   // apaga os dados do estoque deste celular (ao sair da conta); a nuvem continua com tudo
-  clearData: () => run(['products', 'photos', 'counts', 'settings', 'moves', 'orders'], 'readwrite', t => {
-    ['products', 'photos', 'counts', 'settings', 'moves', 'orders'].forEach(n => t.objectStore(n).clear());
+  clearData: () => run(['products', 'photos', 'counts', 'settings', 'moves', 'orders', 'suppliers'], 'readwrite', t => {
+    ['products', 'photos', 'counts', 'settings', 'moves', 'orders', 'suppliers'].forEach(n => t.objectStore(n).clear());
   }),
   // grava produtos e movimentos (e opcionalmente outros registros) na mesma transação
   saveMoves: (products, moves, extra = {}) => run(['products', 'moves', 'counts', 'orders'], 'readwrite', t => {
