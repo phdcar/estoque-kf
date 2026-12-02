@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import { processPhoto, shelfJpeg } from './lineart.js';
 import { ymd, countStatus, history, isCountWeekday, sinceLastCount } from './schedule.js';
-import { level, isLow, missing, need, shoppingList, shoppingText, itemNote, FORECAST_HORIZON, ORDER_COVER, summary, buy, sentenceCase, searchProducts, fold, expiryLevel, expiryText, daysToExpiry, EXPIRY_SOON, NO_EXPIRY } from './stock.js';
+import { level, isLow, missing, need, shoppingList, shoppingText, itemNote, FORECAST_HORIZON, ORDER_COVER, summary, buy, titleCase, searchProducts, fold, expiryLevel, expiryText, daysToExpiry, EXPIRY_SOON, NO_EXPIRY } from './stock.js';
 import { illustrationFor, SKETCH_FILTER } from './illustrations.js';
 import { I } from './icons.js';
 import * as cloud from './cloud.js';
@@ -9,10 +9,11 @@ import { startAmbient, skyState, PERIOD_NAME, tapURI } from './ambient.js';
 import { consumption, forecastDays, suggestLevels, rateText, forecastText, withQuantity, addLot, lotsTotal, sortedLots,
   expiriesByMonth, stockValue, monthSummary, monthKey, brl, orderText, whatsappUrl, priceHistory, priceTrend, priceBySupplier, pctText, countPlan, leadTimes, effectiveLead, lateDays, normPhone, phoneText, whatsappTo, DEFAULT_LEAD } from './insights.js';
 import { scanBarcode } from './scanner.js';
+import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.10';
+export const APP_VERSION = '0.9.11';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -376,7 +377,7 @@ async function finishLogin(member) {
 }
 
 function viewSetup(mode = 'entrar', info = '') {
-  const mark = `<div class="mark"><div class="logo"></div><h2>Clínica KF</h2><p>Gestão de estoque</p></div>`;
+  const mark = `<div class="mark"><div class="logo"></div><h2>Clínica KF</h2><p>Gestão de Estoque</p></div>`;
   if (!cloud.configured()) {
     main().innerHTML = `<div class="auth">${mark}<div class="banner red">${I.alert}<span>O app ainda não está ligado ao servidor (falta a chave do Supabase).</span></div></div>`;
     return;
@@ -607,7 +608,7 @@ function offersCard(rows) {
   return `<section class="card offers" aria-label="Preços em queda">
       <div class="of-hd"><h4>Preços em queda</h4><span>Busca de ${day}</span></div>
       ${list.map(o => `<a class="of-it"${o.link ? ` href="${esc(o.link)}" target="_blank" rel="noopener"` : ''}>
-        <span class="of-n">${esc(o.produto)}<small>${esc(o.loja)}${o.embalagem ? ' · ' + esc(o.embalagem) : ''}</small></span>
+        <span class="of-n">${esc(titleCase(o.produto))}<small>${esc(titleCase(o.loja))}${o.embalagem ? ' · ' + esc(o.embalagem) : ''}</small></span>
         <span class="of-p"><b>R$ ${fmtUnit(o.preco_unit ?? o.preco)}</b><small>${o.antes_unit != null ? `antes ${fmtUnit(o.antes_unit)} · ` : ''}−${Math.round(Number(o.queda_pct))}%</small></span>
         ${o.recomendacao ? `<span class="of-r">${esc(o.recomendacao)}</span>` : ''}</a>`).join('')}
       <p class="of-ft">Preço por unidade, com frete para Salvador.</p>
@@ -1157,7 +1158,7 @@ async function viewOrder(id) {
           <label class="ov"><input class="n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${q}" aria-label="Quantidade de ${esc(i.name)}"><span class="of">${cx ? `${i.qty} un` : 'unidades'}</span></label>
           <button type="button" class="secondary" data-pq="1" aria-label="Mais ${esc(i.name)}">+</button>
         </div>
-        <label class="pp"><span class="pp-l">Valor pago${cx ? ' a caixa' : ' a unidade'}</span><span class="pp-f"><i>R$</i><input class="pv" type="text" inputmode="decimal" maxlength="12" placeholder="0,00" value="${i.price != null ? fmtMoney(Number(i.price) * (cx ? i.box : 1)) : ''}" aria-label="Valor pago de ${esc(i.name)}"></span></label>
+        <label class="pp"><span class="pp-l">Valor pago${cx ? ' por caixa' : ' por unidade'}</span><span class="pp-f"><i>R$</i><input class="pv" type="text" inputmode="decimal" maxlength="12" placeholder="0,00" value="${i.price != null ? fmtMoney(Number(i.price) * (cx ? i.box : 1)) : ''}" aria-label="Valor pago de ${esc(i.name)}"></span></label>
       </div>
       ${p && boxOf(p) || i.box ? `<div class="uline">${unitSeg(i.box || boxOf(p), cx)}<span class="eq">${p ? `tem ${p.quantity} un` : ''}</span></div>` : p ? `<div class="uline"><button type="button" class="link-btn box-ask">Veio em caixa?</button><span class="eq">tem ${p.quantity} un</span></div>
         <div class="box-f hidden"><span>Caixa com</span><input class="bx-n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="50" aria-label="Unidades por caixa de ${esc(i.name)}"><span>unidades</span><button type="button" class="small-btn bx-ok">Usar</button></div>`
@@ -1211,7 +1212,7 @@ async function viewOrder(id) {
       if (document.activeElement !== inp) inp.value = cx ? i.boxes : i.qty;
       $('.of', el).textContent = cx ? `${i.qty} un` : 'unidades';
       $('.lt', el).textContent = i.price != null ? brl(Number(i.price) * Number(i.qty)) : '';
-      $('.pp-l', el).textContent = `Valor pago${cx ? ' a caixa' : ' a unidade'}`;
+      $('.pp-l', el).textContent = `Valor pago${cx ? ' por caixa' : ' por unidade'}`;
       const pv = $('.pv', el);
       if (document.activeElement !== pv) pv.value = i.price != null ? fmtMoney(Number(i.price) * (cx ? i.box : 1)) : '';
       const seg = $('.useg', el);
@@ -1413,7 +1414,7 @@ async function viewForm(id) {
     <p class="lead small">Todos os campos com ${req} são obrigatórios.</p>
     <form id="f" autocomplete="off" novalidate class="card">
       <label for="nm" style="margin-top:0">Nome do produto ${req}</label>
-      <input id="nm" type="text" maxlength="80" value="${esc(p?.name || (!p && pendingName) || '')}" placeholder="Ex.: Luva de procedimento M">
+      <input id="nm" type="text" maxlength="80" value="${esc(p?.name || (!p && pendingName) || '')}" placeholder="Ex.: Luva de Procedimento M">
       ${!p && pendingName ? `<div class="hint gold-hint">Nome sugerido pela base pública do código de barras. Confira e ajuste antes de salvar.</div>` : ''}
       <label for="ct">Categoria ${req}</label>
       <input id="ct" type="text" maxlength="40" list="ct-list" value="${esc(p?.category || '')}" placeholder="Ex.: Insumos">
@@ -1476,7 +1477,7 @@ async function viewForm(id) {
     // produto novo sem nome: tenta sugerir pelo código nas bases públicas
     if (!p && !$('#nm').value.trim() && isRetailCode(c)) {
       const s = await lookupBarcode(c);
-      if (s && !$('#nm').value.trim()) { $('#nm').value = sentenceCase(s.name); toast('Nome sugerido pela base pública. Confira antes de salvar.'); }
+      if (s && !$('#nm').value.trim()) { $('#nm').value = titleCase(s.name); toast('Nome sugerido pela base pública. Confira antes de salvar.'); }
     }
   };
   // caixa (versão 0.9.7): "caixa com N" e o preço digitado por unidade ou por caixa; guarda sempre o preço da unidade
@@ -1533,9 +1534,9 @@ async function viewForm(id) {
   };
   $('#f').onsubmit = async e => {
     e.preventDefault();
-    const name = sentenceCase($('#nm').value.trim().replace(/\s+/g, ' '));
-    const cat = sentenceCase($('#ct').value.trim().replace(/\s+/g, ' '));
-    const sup = $('#fn').value.trim().replace(/\s+/g, ' ');
+    const name = titleCase($('#nm').value.trim().replace(/\s+/g, ' '));
+    const cat = titleCase($('#ct').value.trim().replace(/\s+/g, ' '));
+    const sup = titleCase($('#fn').value.trim().replace(/\s+/g, ' '));
     const qt = $('#qt').value.trim(), mn = $('#mn').value.trim();
     const idl = $('#id').value.trim();
     const lotted = !!(p && (p.lots || []).length);
@@ -1603,7 +1604,7 @@ async function viewBarcode(code) {
     <div class="search" id="bl-box">${I.search}<input type="search" id="bl-q" placeholder="Nome ou fornecedor" autocomplete="off" aria-label="Buscar produto para ligar"></div>
     <div class="card bc-list" id="bl-list"></div>`;
   let sug = null;
-  const newBtn = () => { $('#bc-new').onclick = () => { pendingBarcode = code; pendingName = sug ? sentenceCase(sug.name) : ''; go('#novo'); }; };
+  const newBtn = () => { $('#bc-new').onclick = () => { pendingBarcode = code; pendingName = sug ? titleCase(sug.name) : ''; go('#novo'); }; };
   newBtn();
   const list = () => {
     const t = $('#bl-q').value;
@@ -1629,11 +1630,11 @@ async function viewBarcode(code) {
   const box = $('#bc-sug');
   if (sug) {
     box.innerHTML = `<div class="bc-found">${sug.image ? `<img src="${esc(sug.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-        <div><span class="lbl">Sugestão da base pública</span><b>${esc(sentenceCase(sug.name))}</b><small>${sug.brand ? esc(sug.brand) + ' · ' : ''}${esc(sug.source)}</small></div></div>
+        <div><span class="lbl">Sugestão da base pública</span><b>${esc(titleCase(sug.name))}</b><small>${sug.brand ? esc(sug.brand) + ' · ' : ''}${esc(sug.source)}</small></div></div>
       <p style="margin:14px 0 0"><button class="block" id="bc-new">${I.plus}Cadastrar com este nome</button></p>
       <p class="small muted" style="margin:10px 0 0">Confira o nome antes de salvar: as bases públicas são preenchidas por voluntários.</p>`;
     // a busca de produto existente começa pelo que mais parece com a sugestão
-    const first = sentenceCase(sug.name).split(' ')[0];
+    const first = titleCase(sug.name).split(' ')[0];
     if (!$('#bl-q').value && searchProducts(S.products, first).length) { $('#bl-q').value = first; list(); }
   } else {
     box.innerHTML = `<p class="small muted" style="margin:0">Não achei este código nas bases públicas (Open Food Facts e similares). É comum com material de clínica.</p>
@@ -1656,7 +1657,7 @@ async function viewJustify(st) {
       <p style="margin-top:0">${st.missing.length === 1 ? 'Dia sem conferência:' : 'Dias sem conferência:'}</p>
       <ul id="jdays" style="margin:0 0 6px;padding-left:18px">${st.missing.map(d => `<li>${cap(weekday(d))}, ${fmtDay(d)}</li>`).join('')}</ul>
       <label for="jt">Por que a conferência não foi feita? <span class="req" aria-hidden="true">*</span></label>
-      <textarea id="jt" rows="4" maxlength="500" placeholder="Ex.: faltei por motivo de saúde."></textarea>
+      <textarea id="jt" rows="4" maxlength="500" placeholder="Ex.: Faltei por motivo de saúde."></textarea>
       <div class="hint">O dono recebe a justificativa por e-mail e ela fica no histórico.</div>
       <div id="jerr" class="banner red hidden" style="margin:12px 0 0"></div>
       <p style="margin-bottom:0"><button class="block" id="jsend">Enviar justificativa</button></p>
@@ -2260,6 +2261,8 @@ $('#tabs').addEventListener('click', e => {
   if (cur === a.dataset.tab) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
 });
 $('#ver').textContent = 'versão ' + APP_VERSION;
+// versão 0.9.11: títulos, botões, rótulos e abas com a primeira letra de cada palavra maiúscula
+vigiarTitulos(document.body);
 document.documentElement.style.setProperty('--tap-deep', tapURI(15, 'deep'));
 document.documentElement.style.setProperty('--tap-deephi', tapURI(15, 'deephi'));
 try { startAmbient(); } catch (e) { console.warn('fundo', e); }
