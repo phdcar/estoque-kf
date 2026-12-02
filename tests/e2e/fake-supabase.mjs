@@ -17,6 +17,7 @@ export class FakeSupabase {
       movimentos: [],
       pedidos: [],
       fornecedores: [],
+      ofertas_preco: [],
     };
     this.files = new Map();   // caminho -> { body: Buffer, type }
     this.log = [];

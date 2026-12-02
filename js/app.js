@@ -12,7 +12,7 @@ import { scanBarcode } from './scanner.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.9';
+export const APP_VERSION = '0.9.10';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -587,6 +587,42 @@ function lateBanner() {
     ${late.length === 1 ? `Feito há ${plural(Math.floor((now() - Date.parse(o.createdAt)) / 864e5), 'dia', 'dias')}; a entrega costuma levar ${plural(leadOf(o.supplier)?.days || DEFAULT_LEAD, 'dia', 'dias')}. Cobre o fornecedor.` : late.map(x => esc(x.supplier)).join(', ') + '. Cobre os fornecedores.'}</span></a>`;
 }
 
+// ---------- versão 0.9.10: preços em queda (busca semanal nos fornecedores) ----------
+// Toda segunda de manhã a busca grava as ofertas no banco; aqui o dono vê só as quedas reais da última rodada.
+const OFFERS_KEY = 'kf-ofertas';
+const OFFERS_DAYS = 8; // a rodada de segunda fica no painel até a próxima
+function latestDrops(rows) {
+  if (!rows?.length) return [];
+  const last = rows.reduce((m, r) => (r.rodada > m ? r.rodada : m), '');
+  if ((now() - Date.parse(last + 'T12:00:00')) / 864e5 > OFFERS_DAYS) return [];
+  return rows.filter(r => r.rodada === last).sort((a, b) => Number(b.queda_pct) - Number(a.queda_pct));
+}
+// centavos quebrados (ex.: gaze a R$ 0,077) aparecem com 3 casas; o resto com 2
+const fmtUnit = v => (Number(v) < 1 ? Number(v).toFixed(3) : Number(v).toFixed(2)).replace('.', ',');
+function cachedDrops() { try { return JSON.parse(localStorage.getItem(OFFERS_KEY) || '[]'); } catch { return []; } }
+function offersCard(rows) {
+  const list = latestDrops(rows);
+  if (!list.length) return '';
+  const day = new Date(list[0].rodada + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+  return `<section class="card offers" aria-label="Preços em queda">
+      <div class="of-hd"><h4>Preços em queda</h4><span>Busca de ${day}</span></div>
+      ${list.map(o => `<a class="of-it"${o.link ? ` href="${esc(o.link)}" target="_blank" rel="noopener"` : ''}>
+        <span class="of-n">${esc(o.produto)}<small>${esc(o.loja)}${o.embalagem ? ' · ' + esc(o.embalagem) : ''}</small></span>
+        <span class="of-p"><b>R$ ${fmtUnit(o.preco_unit ?? o.preco)}</b><small>${o.antes_unit != null ? `antes ${fmtUnit(o.antes_unit)} · ` : ''}−${Math.round(Number(o.queda_pct))}%</small></span>
+        ${o.recomendacao ? `<span class="of-r">${esc(o.recomendacao)}</span>` : ''}</a>`).join('')}
+      <p class="of-ft">Preço por unidade, com frete para Salvador.</p>
+    </section>`;
+}
+async function refreshDrops() {
+  if (!isOwner() || !navigator.onLine) return;
+  try {
+    const rows = await cloud.priceDrops();
+    try { localStorage.setItem(OFFERS_KEY, JSON.stringify(rows)); } catch { /* ignore */ }
+    const box = $('#offers');
+    if (box) box.innerHTML = offersCard(rows);
+  } catch { /* sem conexão ou tabela ainda não criada: mantém o que havia */ }
+}
+
 // ---------- tela: painel (radar) ----------
 async function viewDashboard() {
   const sm = summary(S.products, now());
@@ -621,6 +657,7 @@ async function viewDashboard() {
     </div>
     ${countBanner()}
     ${lateBanner()}
+    ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
     ${pushCard()}
     <section class="radar-card" aria-label="Radar de estoque">
       <div class="face-tap" aria-hidden="true"><div class="shB"><div class="shP"></div></div></div>
@@ -680,6 +717,7 @@ async function viewDashboard() {
     <p class="foot">Clínica KF · Estoque ${APP_VERSION}</p>`;
   for (const l of [$('#alist'), $('#wlist'), $('#elist')]) if (l) bindQty(l);
   bindPushCard();
+  refreshDrops();
   $$('[data-order]').forEach(b => b.onclick = async () => {
     const g = list.find(x => x.supplier === b.dataset.order);
     if (!g) return;
