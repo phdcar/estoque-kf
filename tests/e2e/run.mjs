@@ -768,6 +768,29 @@ try {
     await op.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('kf-contagem-')).forEach(k => localStorage.removeItem(k)));
   });
 
+  await step('preços em queda: o dono vê a última busca no painel; o funcionário não', async () => {
+    const hoje = await op.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    const velha = '2020-01-06';
+    const base = { produto_id: null, titulo: null, destaque: true };
+    fake.tables.ofertas_preco.push(
+      { ...base, id: 1, rodada: velha, produto: 'Item antigo', loja: 'Mercado Livre', link: 'https://example.com/a', embalagem: null, preco: 10, preco_unit: 10, antes_unit: 20, queda_pct: 50, recomendacao: null },
+      { ...base, id: 2, rodada: hoje, produto: 'Seringa 1 ml com luer lock', loja: 'Mercado Livre', link: 'https://example.com/s', embalagem: 'caixa com 100', preco: 111.15, preco_unit: 1.1115, antes_unit: 1.399, queda_pct: 20.55, recomendacao: 'Vale antecipar: dura 6 semanas e não vence.' },
+      { ...base, id: 3, rodada: hoje, produto: 'Compressa de gaze estéril 7,5 × 7,5 cm', loja: 'Dental Cremer', link: 'https://example.com/g', embalagem: 'pacote com 10', preco: 0.77, preco_unit: 0.077, antes_unit: 0.096, queda_pct: 19.8, recomendacao: 'Estoque cheio. Esperar.' },
+      { ...base, id: 4, rodada: hoje, produto: 'Não é queda', loja: 'Dental Cremer', link: null, embalagem: null, preco: 1, preco_unit: 1, antes_unit: 1, queda_pct: 0, recomendacao: null, destaque: false });
+    await op.setViewportSize({ width: 390, height: 844 });
+    await nav(op, '#painel');
+    await op.waitForSelector('.offers .of-it');
+    assert.deepEqual(await op.$$eval('.offers .of-n', els => els.map(e => e.firstChild.textContent.trim())), ['Seringa 1 ml com luer lock', 'Compressa de gaze estéril 7,5 × 7,5 cm']);
+    assert.match(await op.textContent('.offers .of-it:first-of-type .of-p'), /R\$ 1,11.*antes 1,40 · −21%/s);
+    assert.equal(await op.getAttribute('.offers .of-it >> nth=0', 'href'), 'https://example.com/s');
+    assert.match(await op.textContent('.offers .of-it >> nth=1'), /R\$ 0,077.*antes 0,096 · −20%/s);
+    await op.evaluate(() => document.querySelector('.offers').scrollIntoView({ block: 'center' })); await op.waitForTimeout(400);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'precos-em-queda.png') });
+    await nav(page, '#painel');
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('.offers').count(), 0);
+  });
+
   await step('revisão visual: todas as telas no tamanho do iPhone (390x844)', async () => {
     mkdirSync(path.join(SHOTS, 'qa', 'tela'), { recursive: true });
     const id = fake.tables.produtos.find(p => p.nome === 'Álcool 70% 1L').id;

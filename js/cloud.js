@@ -469,3 +469,13 @@ async function reportFn(body) {
 }
 export async function reportPdf(month) { return (await reportFn({ acao: 'baixar', mes: month })).blob(); }
 export async function reportEmail(month) { return (await reportFn({ acao: 'email', mes: month })).json(); }
+
+// versão 0.9.10: ofertas com queda de preço da busca semanal (só o dono vê; regra no banco)
+export async function priceDrops() {
+  if (!configured()) return [];
+  const { data, error } = await sb().from('ofertas_preco')
+    .select('id,rodada,produto_id,produto,loja,titulo,link,embalagem,preco,preco_unit,antes_unit,queda_pct,recomendacao')
+    .eq('destaque', true).order('rodada', { ascending: false }).limit(40);
+  if (error) throw error;
+  return data || [];
+}
