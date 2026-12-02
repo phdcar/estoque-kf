@@ -980,3 +980,19 @@ body.glass button.secondary:active, body.glass .btn.secondary:active, body.glass
 .stat.on.zero span { color: var(--ivory); }
 /* o ponto pulsante do alerta fica fora do fluxo (o vidro punha position: relative e ele virava uma linha extra no card) */
 li.prod > .ping, body.glass li.prod > .ping { position: absolute; top: 18px; right: 18px; left: auto; width: 10px; height: 10px; z-index: 2; }
+
+/* pedido sugerido com quantidade ajustável (versão 0.9.7): − número + e, embaixo, a sugestão do app */
+.supplier .oi-row { align-items: center; gap: 14px; padding: 12px 0; }
+.oi-row .nm { flex: 1; min-width: 0; color: inherit; text-decoration: none; text-wrap: balance; }
+.oi-row .nm small { text-wrap: pretty; margin-top: 2px; }
+.oq { gap: 2px; }
+.oq .ov { width: 60px; display: flex; flex-direction: column; align-items: center; margin: 0; font-weight: 400; cursor: text; }
+.oq .ov input.n, body.glass .oq .ov input.n {
+  width: 100%; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none;
+  font: 500 21px/1.15 var(--sans); text-align: center; color: var(--ivory); caret-color: var(--gold); -webkit-appearance: none; appearance: none; }
+.oq .ov input.n:focus { outline: none; background: rgba(205,178,126,.12); }
+.oq .ov .of { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.1; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.oq.chg .ov input.n { color: var(--gold-hi); }
+.oq.chg .ov .of { color: var(--gold); }
+.oi-row.off .nm { opacity: .42; }
+.oi-row.off .oq .ov input.n { color: var(--muted); }
