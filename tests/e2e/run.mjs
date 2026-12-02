@@ -485,7 +485,9 @@ try {
     await op.waitForFunction(() => document.querySelector('#radar-n')?.textContent === '1');
     assert.deepEqual(await op.$$eval('#alist li.prod .name', els => els.map(e => e.textContent)), ['Agulha 31G']);
     assert.equal(await op.locator('#alist li.prod .ping').count(), 1);
-    assert.match(await op.textContent('#shop'), /Mercado Livre.*Agulha 31G.*comprar 2/s);
+    assert.match(await op.textContent('#shop'), /Mercado Livre.*Agulha 31G/s);
+    assert.equal(await op.inputValue('#shop .oi-row:has-text("Agulha 31G") input.n'), '2');
+    assert.equal((await op.textContent('#shop .oi-row:has-text("Agulha 31G") .of')).trim(), 'sugerido');
     await op.waitForFunction(() => document.querySelectorAll('.radar .blip').length >= 1);
     assert.match(await op.textContent('.radar-card .since'), /segunda-feira sem conferir o estoque|Estoque conferido hoje|Conferência de hoje pendente|Próxima conferência/);
     console.log('       aviso do radar:', (await op.textContent('.radar-card .since')).replace(/\s+/g, ' ').trim());
@@ -563,18 +565,46 @@ try {
     await nav(op, '#painel');
     const grp = op.locator('.supplier', { hasText: 'Mercado Livre' });
     assert.match(await grp.locator('a', { hasText: 'WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/\?text=.*Agulha%2031G/);
+    // versão 0.9.7: a quantidade sugerida pode ser ajustada antes do pedido (para mais e para menos)
+    const row = grp.locator('.oi-row', { hasText: 'Agulha 31G' });
+    const sug = Number(await row.locator('input.n').inputValue());
+    await row.locator('[data-oq="1"]').click(); await row.locator('[data-oq="1"]').click(); await row.locator('[data-oq="1"]').click();
+    await row.locator('[data-oq="-1"]').click();
+    await op.evaluate(() => window.__app.idle());
+    assert.equal(await row.locator('input.n').inputValue(), String(sug + 2));
+    assert.equal((await row.locator('.of').textContent()).trim(), `sugerido ${sug}`);
+    assert.match(await grp.locator('a', { hasText: 'WhatsApp' }).getAttribute('href'), new RegExp(`text=.*${sug + 2}%20x%20Agulha|text=.*${sug + 2}.*Agulha`));
+    await row.locator('input.n').fill('12'); await row.locator('input.n').press('Enter');
+    await op.evaluate(() => window.__app.idle());
+    assert.equal((await row.locator('.of').textContent()).trim(), `sugerido ${sug}`);
+    // o ajuste continua depois de sair e voltar ao painel
+    await nav(op, '#estoque'); await nav(op, '#painel');
+    assert.equal(await op.inputValue('.supplier:has-text("Mercado Livre") .oi-row:has-text("Agulha 31G") input.n'), '12');
     await grp.locator('[data-order]').click();
     await op.waitForSelector('.order-tag');
     await synced(op);
     const o = fake.tables.pedidos.find(x => x.fornecedor === 'Mercado Livre');
     assert.equal(o.status, 'feito');
     assert.equal(o.itens[0].nome, 'Agulha 31G');
+    assert.equal(o.itens[0].qtd, 12);
+    // depois do pedido feito, o ajuste muda o próprio pedido
+    await row.locator('[data-oq="-1"]').click(); await row.locator('[data-oq="-1"]').click();
+    assert.equal(await row.locator('input.n').inputValue(), '10');
+    await op.evaluate(() => window.__app.idle());
+    await synced(op);
+    assert.equal(fake.tables.pedidos.find(x => x.id === o.id).itens[0].qtd, 10);
+    await op.setViewportSize({ width: 390, height: 844 });
+    await op.evaluate(() => { document.querySelector('#shop').previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
+    await op.waitForTimeout(500);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-ajustado.png') });
     await op.click('.order-tag');
     await waitHash(op, '#pedido/');
     await op.waitForSelector('#rcv'); await op.waitForTimeout(900);
     await shot(op, '17-pedido');
     const agQ = prod('Agulha 31G').quantidade;
-    const want = o.itens[0].qtd;
+    const want = fake.tables.pedidos.find(x => x.id === o.id).itens[0].qtd;
+    assert.equal(want, 10);
+    assert.match(await op.textContent('#rcv'), /pedido: 10/);
     // Agulha é ND: não pede validade
     await op.click('#rcv button[type=submit]');
     await waitHash(op, '#painel');
@@ -856,12 +886,42 @@ try {
     await nav(op, '#painel');
     const shop = (await op.textContent('#shop')).replace(/\s+/g, ' ');
     console.log('       pedido sugerido:', shop.slice(0, 260));
-    assert.match(shop, /Luva de procedimento M\s*Previsão · tem \d+ · acaba em ~[1-4] dias · uso ~[\d,]+ por dia\s*comprar \d+/);
+    assert.match(shop, /Luva de procedimento M\s*Previsão · tem \d+ · acaba em ~[1-4] dias · uso ~[\d,]+ por dia\s*−\s*sugerido\s*\+/);
+    assert.match(await op.inputValue('#shop .oi-row:has-text("Luva de procedimento M") input.n'), /^[1-9]\d*$/);
     assert.match(await op.textContent('.sub-lead'), /vai acabar em até 10 dias/);
     await op.setViewportSize({ width: 390, height: 844 });
     await op.evaluate(() => { document.querySelector('#shop').previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
     await op.waitForTimeout(500);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-sugerido.png') });
+  });
+
+  await step('pedido sugerido (QA visual): nomes longos e vários itens com quantidade ajustada', async () => {
+    // produtos só neste aparelho (sem _dirty, não sobem para a nuvem) e apagados no fim do passo
+    const ids = await op.evaluate(async () => {
+      const { db } = await import('./js/db.js');
+      const ts = new Date().toISOString();
+      const mk = (name, supplier, quantity, min, ideal) => ({ id: crypto.randomUUID(), name, supplier, category: 'Produtos', quantity, min, ideal,
+        expiry: 'ND', unit: 'un', createdAt: ts, updatedAt: ts });
+      const ps = [mk('Flaconete de soro fisiológico estéril 10 ml', 'AA Cirúrgica', 5, 10, 50), mk('Kysse', 'Galderma', 3, 5, 10),
+        mk('Refyne', 'Galderma', 4, 5, 10), mk('Dyspot', 'Galderma', 2, 5, 10)];
+      for (const p of ps) await db.put('products', p);
+      localStorage.setItem('kf-pedido-qtd', JSON.stringify({ [ps[0].id]: 50, [ps[2].id]: 4, [ps[3].id]: 0 }));
+      return ps.map(p => p.id);
+    });
+    await nav(op, '#estoque'); await nav(op, '#painel');
+    await op.setViewportSize({ width: 390, height: 844 });
+    await op.evaluate(() => { document.querySelector('#shop').previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
+    await op.waitForTimeout(500);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-nomes-longos.png') });
+    assert.equal(await op.inputValue('#shop .oi-row:has-text("Flaconete") input.n'), '50');
+    assert.equal((await op.textContent('#shop .oi-row:has-text("Flaconete") .of')).trim(), 'sugerido 45');
+    assert.equal(await op.locator('#shop .oi-row.off', { hasText: 'Dyspot' }).count(), 1);
+    await op.evaluate(async ids => {
+      const { db } = await import('./js/db.js');
+      for (const id of ids) await db.del('products', id);
+      localStorage.removeItem('kf-pedido-qtd');
+    }, ids);
+    await nav(op, '#estoque'); await nav(op, '#painel');
   });
 
   await step('busca: ao digitar mostra a prévia dos produtos (sem acento) e abre o produto', async () => {

@@ -12,7 +12,7 @@ import { scanBarcode } from './scanner.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.6';
+export const APP_VERSION = '0.9.7';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -576,6 +576,20 @@ async function viewDashboard() {
   const inc = S.products.filter(p => missing(p).length).sort(byName);
   const list = shoppingList(S.products, { forecast: forecastOf });
   const openOrders = S.orders.filter(o => o.status === 'feito');
+  // quantidade do pedido (versão 0.9.7): a sugestão do app pode ser ajustada para mais ou para menos.
+  // Antes do pedido, o ajuste fica guardado neste aparelho; depois do pedido, muda o próprio pedido.
+  const openOf = sup => S.orders.find(x => x.status === 'feito' && x.supplier === sup);
+  const drafts = loadOrderQty();
+  for (const id of Object.keys(drafts)) if (!list.some(g => !openOf(g.supplier) && g.items.some(i => i.id === id))) delete drafts[id];
+  saveOrderQty(drafts);
+  const chosen = (g, i) => {
+    const o = openOf(g.supplier);
+    if (o) { const it = o.items.find(x => x.id === i.id); return it ? Number(it.qty) : 0; }
+    const d = loadOrderQty()[i.id];
+    return Number.isInteger(d) && d >= 0 ? d : i.need;
+  };
+  const picked = g => g.items.map(i => ({ ...i, need: chosen(g, i) })).filter(i => i.need > 0);
+  const waHref = g => whatsappUrl(orderText(g.supplier, picked(g).map(i => ({ qty: i.need, name: i.name })), now()));
   const months = expiriesByMonth(S.products, now(), 6);
   const h = now().getHours();
   const hello = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -619,10 +633,10 @@ async function viewDashboard() {
       ${list.map(g => `
         <div class="supplier">
           <div class="hd"><b>${esc(g.supplier)}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
-          ${g.items.map(i => `<a class="it" href="#produto/${i.id}"><span>${esc(i.name)}<small>${i.reason === 'previsao' ? `<b class="fc">Previsão</b> · ${itemNote(i).replace(/, /g, ' · ')}` : cap(itemNote(i)).replace(/, /g, ' · ')}${i.perDay ? ` · uso ${rateText(i.perDay)}` : ''}</small></span><span class="q">comprar ${i.need}</span></a>`).join('')}
-          ${(() => { const o = S.orders.find(x => x.status === 'feito' && x.supplier === g.supplier);
+          ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
+          ${(() => { const o = openOf(g.supplier);
             return o ? `<a class="order-tag" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ver pedido</a>`
-              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" href="${whatsappUrl(orderText(g.supplier, g.items.map(i => ({ qty: i.need, name: i.name })), now()))}">${I.chat}WhatsApp</a>
+              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
                 <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
         </div>`).join('')}
       <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
@@ -651,14 +665,19 @@ async function viewDashboard() {
   $$('[data-order]').forEach(b => b.onclick = async () => {
     const g = list.find(x => x.supplier === b.dataset.order);
     if (!g) return;
+    const items = picked(g);
+    if (!items.length) return toast('Nenhum item com quantidade para pedir.');
     const ts = new Date().toISOString();
     const o = { id: uuid(), supplier: g.supplier, status: 'feito', createdAt: ts, createdBy: S.profile.name, updatedAt: ts, _dirty: true,
-      items: g.items.map(i => { const pr = S.products.find(x => x.id === i.id); return { id: i.id, name: i.name, qty: i.need, price: pr?.price ?? null }; }) };
+      items: items.map(i => { const pr = S.products.find(x => x.id === i.id); return { id: i.id, name: i.name, qty: i.need, price: pr?.price ?? null }; }) };
+    const left = loadOrderQty();
+    for (const i of g.items) delete left[i.id];
+    saveOrderQty(left);
     await db.put('orders', o); cloud.syncSoon(); toast(`Pedido para ${g.supplier} registrado.`); render();
   });
   const sh = $('#share');
   if (sh) sh.onclick = async () => {
-    const text = shoppingText(list, now());
+    const text = shoppingText(list.map(g => ({ ...g, items: picked(g) })).filter(g => g.items.length), now());
     try {
       if (navigator.share) { await navigator.share({ title: 'Reposição de estoque · Clínica KF', text }); return; }
       await navigator.clipboard.writeText(text);
@@ -667,7 +686,89 @@ async function viewDashboard() {
       if (e?.name !== 'AbortError') toast('Não foi possível compartilhar a lista.');
     }
   };
+  const shop = $('#shop');
+  if (shop) bindOrderQty(shop, { list, waHref });
   await fillThumbs(main());
+}
+
+// ---------- quantidade ajustável no pedido sugerido (versão 0.9.7) ----------
+const ORDER_QTY = 'kf-pedido-qtd';
+function loadOrderQty() { try { return JSON.parse(localStorage.getItem(ORDER_QTY) || '{}') || {}; } catch { return {}; } }
+function saveOrderQty(m) { try { localStorage.setItem(ORDER_QTY, JSON.stringify(m)); } catch { /* ignore */ } }
+const oqCap = (q, sug) => q === sug ? 'sugerido' : `sugerido ${sug}`;
+function oqRow(g, i, q) {
+  const note = i.reason === 'previsao' ? `<b class="fc">Previsão</b> · ${itemNote(i).replace(/, /g, ' · ')}` : cap(itemNote(i)).replace(/, /g, ' · ');
+  return `<div class="it oi-row ${q === 0 ? 'off' : ''}" data-id="${i.id}" data-sup="${esc(g.supplier)}" data-sug="${i.need}">
+    <a class="nm" href="#produto/${i.id}">${esc(i.name)}<small>${note}${i.perDay ? ` · uso ${rateText(i.perDay)}` : ''}</small></a>
+    <div class="qty oq ${q !== i.need ? 'chg' : ''}">
+      <button type="button" class="secondary" data-oq="-1" aria-label="Pedir menos ${esc(i.name)}">−</button>
+      <label class="ov"><input class="n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${q}" aria-label="Quantidade a pedir de ${esc(i.name)}"><span class="of">${oqCap(q, i.need)}</span></label>
+      <button type="button" class="secondary" data-oq="1" aria-label="Pedir mais ${esc(i.name)}">+</button>
+    </div>
+  </div>`;
+}
+// os toques entram numa fila e cada ajuste parte do valor salvo (não do que está na tela),
+// para que toques rápidos ou uma sincronização no meio do caminho nunca percam um ajuste
+let oqQueue = Promise.resolve();
+function bindOrderQty(shop, { list, waHref }) {
+  const apply = async (id, sup, sug, { delta = 0, value = null }) => {
+    const g = list.find(x => x.supplier === sup);
+    const o = (await db.all('orders')).find(x => x.status === 'feito' && x.supplier === sup);
+    let q;
+    if (o) {
+      const k = o.items.findIndex(x => x.id === id);
+      const prev = k >= 0 ? Number(o.items[k].qty) : 0;
+      q = Math.max(0, Math.min(9999, value != null ? value : prev + delta));
+      if (q === 0 && k >= 0 && o.items.length === 1) {
+        q = 1;
+        toast('Para desistir do pedido inteiro, abra o pedido e toque em Cancelar pedido.');
+      }
+      if (q !== prev) {
+        if (k >= 0 && q === 0) o.items.splice(k, 1);
+        else if (k >= 0) o.items[k] = { ...o.items[k], qty: q };
+        else { const pr = S.products.find(x => x.id === id); o.items.push({ id, name: g.items.find(x => x.id === id).name, qty: q, price: pr?.price ?? null }); }
+        o.updatedAt = new Date().toISOString(); o._dirty = true;
+        await db.put('orders', o);
+        const i = S.orders.findIndex(x => x.id === o.id);
+        if (i >= 0) S.orders[i] = o;
+        cloud.syncSoon();
+      }
+    } else {
+      const drafts = loadOrderQty();
+      const prev = Number.isInteger(drafts[id]) ? drafts[id] : sug;
+      q = Math.max(0, Math.min(9999, value != null ? value : prev + delta));
+      if (q === sug) delete drafts[id]; else drafts[id] = q;
+      saveOrderQty(drafts);
+    }
+    // a tela pode ter sido redesenhada enquanto isso: atualiza a linha que está visível agora
+    const row = $$('#shop .oi-row').find(r => r.dataset.id === id && r.dataset.sup === sup);
+    if (!row) return;
+    const inp = $('input.n', row);
+    if (document.activeElement !== inp) inp.value = q;
+    $('.of', row).textContent = oqCap(q, sug);
+    $('.oq', row).classList.toggle('chg', q !== sug);
+    row.classList.toggle('off', q === 0);
+    if (!o) { const wa = $$('#shop [data-wa]').find(a => a.dataset.wa === sup); if (wa) wa.href = waHref(g); }
+  };
+  const set = (row, how) => {
+    const args = [row.dataset.id, row.dataset.sup, Number(row.dataset.sug), how];
+    oqQueue = oqQueue.then(() => apply(...args)).catch(err => { console.error(err); toast('Não foi possível salvar a quantidade.'); });
+    return oqQueue;
+  };
+  shop.addEventListener('click', e => {
+    const b = e.target.closest('button[data-oq]');
+    if (!b) return;
+    const row = b.closest('.oi-row');
+    const inp = $('input.n', row);
+    inp.value = Math.max(0, Number(inp.value || 0) + Number(b.dataset.oq)); // resposta imediata na tela
+    set(row, { delta: Number(b.dataset.oq) });
+  });
+  for (const inp of $$('.oi-row input.n', shop)) {
+    inp.addEventListener('focus', () => inp.select());
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    inp.addEventListener('change', () => { const row = inp.closest('.oi-row'); set(row, { value: Math.round(Number(inp.value)) || 0 }); });
+  }
 }
 
 // ---------- tela: lista de produtos ----------
@@ -1832,7 +1933,7 @@ if ('serviceWorker' in navigator && !window.__noSW) {
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 
 // usado pelos testes automáticos para esperar a tela terminar de desenhar
-window.__app = { render, S, idle: () => rendering, cloud };
+window.__app = { render, S, idle: () => rendering.then(() => oqQueue), cloud };
 (async () => {
   if (await db.get('settings', 'profile')) cloud.startAuto();
   render();
