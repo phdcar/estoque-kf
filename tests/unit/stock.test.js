@@ -73,15 +73,26 @@ test('comprar até o ideal', async () => {
   assert.match(shoppingText(l), /comprar 44 \(tem 6, mínimo 10, ideal 50\)/);
 });
 
-test('nome só com a primeira letra maiúscula', async () => {
-  const { sentenceCase } = await import('../../js/stock.js');
-  assert.equal(sentenceCase('AGULHA 32G 6MM'), 'Agulha 32G 6mm');
-  assert.equal(sentenceCase('LUVA XP'), 'Luva XP');
-  assert.equal(sentenceCase('Luva de procedimento M'), 'Luva de procedimento M');
-  assert.equal(sentenceCase('GAZE Estéril'), 'Gaze estéril');
-  assert.equal(sentenceCase('álcool 70%'), 'Álcool 70%');
+test('nomes com a primeira letra de cada palavra maiúscula (versão 0.9.11)', async () => {
+  const { titleCase } = await import('../../js/stock.js');
+  assert.equal(titleCase('AGULHA 32G 6MM'), 'Agulha 32G 6mm');
+  assert.equal(titleCase('LUVA XP'), 'Luva XP');
+  assert.equal(titleCase('Luva de procedimento M'), 'Luva de Procedimento M');
+  assert.equal(titleCase('GAZE Estéril'), 'Gaze Estéril');
+  assert.equal(titleCase('álcool 70%'), 'Álcool 70%');
+  assert.equal(titleCase('Seringa 3 ml com luer lock e agulha 22G'), 'Seringa 3 ml com Luer Lock e Agulha 22G');
+  assert.equal(titleCase('Dipirona 1 G'), 'Dipirona 1 g');
+  assert.equal(titleCase('Seringa 30 UI 6 mm × 31G'), 'Seringa 30 UI 6 mm × 31G');
+  assert.equal(titleCase('toxina botulínica (nabota)'), 'Toxina Botulínica (Nabota)');
+  assert.equal(titleCase('loja de produtos Emanuel'), 'Loja de Produtos Emanuel');
+  assert.equal(titleCase('Mercado Livre / Dental Cremer'), 'Mercado Livre / Dental Cremer');
+  assert.equal(titleCase('Lâmina de bisturi nº 11'), 'Lâmina de Bisturi nº 11');
+  assert.equal(titleCase('Conferência de segunda-feira'), 'Conferência de Segunda-Feira');
+  assert.equal(titleCase('WhatsApp de cada fornecedor'), 'WhatsApp de Cada Fornecedor');
+  assert.equal(titleCase('E-mail'), 'E-mail');
+  assert.equal(titleCase('AA Cirúrgica'), 'AA Cirúrgica');
+  assert.equal(titleCase('de manhã'), 'De Manhã');
 });
-
 
 test('pedido sugerido usa a previsão de consumo (versão 0.8)', () => {
   const ps = [

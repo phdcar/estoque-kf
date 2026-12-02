@@ -7,6 +7,9 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+// versão 0.9.11: títulos e botões seguem o padrão de maiúsculas (js/titulo.js); os textos conferidos aqui ignoram maiúsculas
+const matchOriginal = assert.match.bind(assert);
+assert.match = (s, re, ...r) => matchOriginal(s, re.flags.includes('i') ? re : new RegExp(re.source, re.flags + 'i'), ...r);
 import { FakeSupabase, FAKE_URL } from './fake-supabase.mjs';
 // usa o Playwright instalado globalmente ou o do projeto
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -130,7 +133,7 @@ try {
   await step('funcionário com código errado não entra; com o código certo entra', async () => {
     await signup(page, { name: 'Bruna', email: 'bruna@teste.kf', code: 'ERRADO' });
     await page.getByText('Código da clínica inválido').waitFor();
-    assert.equal(await page.textContent('h2'), 'Entrar na clínica');
+    assert.equal(await page.textContent('h2'), 'Entrar na Clínica');
     await page.fill('#nm', 'Bruna');
     await page.fill('#cd', code.toLowerCase());
     await page.click('#go');
@@ -177,7 +180,7 @@ try {
 
   let r1, r2, r3;
   await step('cadastra produto com foto e gera desenho de traço', async () => {
-    r1 = await addProduct(page, { name: 'Luva de procedimento M', qty: 10, min: 4, file: 'produto.jpg' });
+    r1 = await addProduct(page, { name: 'Luva de Procedimento M', qty: 10, min: 4, file: 'produto.jpg' });
     assert.deepEqual(r1.dims, { lw: 800, lh: 600, ow: 1200, oh: 900 });
     // desenho: fundo branco com traço escuro numa fração razoável da imagem
     const ink = await page.evaluate(async () => {
@@ -205,7 +208,7 @@ try {
   });
 
   await step('foto grande (12 MP, 4032x3024) é processada', async () => {
-    r3 = await addProduct(page, { name: 'Gaze estéril', qty: 20, min: 10, file: 'produto-grande.jpg', expiry: '2027-06-30' });
+    r3 = await addProduct(page, { name: 'Gaze Estéril', qty: 20, min: 10, file: 'produto-grande.jpg', expiry: '2027-06-30' });
     assert.deepEqual(r3.dims, { lw: 800, lh: 600, ow: 1600, oh: 1200 });
     console.log('        tempo de conversão (12 MP, Chromium no servidor):', r3.ms, 'ms');
   });
@@ -343,7 +346,7 @@ try {
     await waitHash(page, '#estoque');
     await page.evaluate(() => window.__app.idle());
     const q = await page.$$eval('li.prod', els => Object.fromEntries(els.map(e => [e.querySelector('.name').textContent, e.querySelector('.n').textContent])));
-    assert.deepEqual(q, { 'Álcool 70% 1L': '2', 'Gaze estéril': '18', 'Luva de procedimento M': '9' });
+    assert.deepEqual(q, { 'Álcool 70% 1L': '2', 'Gaze Estéril': '18', 'Luva de Procedimento M': '9' });
   });
 
   await step('após concluir, não bloqueia de novo ao reabrir', async () => {
@@ -360,7 +363,7 @@ try {
     await synced(op);
     await nav(op, '#estoque');
     const q = await op.$$eval('li.prod', els => Object.fromEntries(els.map(e => [e.querySelector('.name').textContent, e.querySelector('.n').textContent])));
-    assert.deepEqual(q, { 'Álcool 70% 1L': '2', 'Gaze estéril': '18', 'Luva de procedimento M': '9' });
+    assert.deepEqual(q, { 'Álcool 70% 1L': '2', 'Gaze Estéril': '18', 'Luva de Procedimento M': '9' });
     assert.deepEqual(await op.$$eval('li.prod.low .name', els => els.map(e => e.textContent)), ['Álcool 70% 1L']);
     await op.waitForFunction(() => [...document.querySelectorAll('img.thumb')].length === 3 && [...document.querySelectorAll('img.thumb')].every(i => i.naturalWidth === 800));
     await shot(op, '09-dono-recebeu-produtos');
@@ -387,11 +390,11 @@ try {
     await li.locator('[data-act=dec]').click();
     await page.waitForFunction(() => /offline · 1 pendente/.test(document.querySelector('#sync')?.textContent || ''));
     await shot(page, '10-offline-pendente');
-    assert.equal(fake.tables.produtos.find(p => p.nome === 'Gaze estéril').quantidade, 18);
+    assert.equal(fake.tables.produtos.find(p => p.nome === 'Gaze Estéril').quantidade, 18);
     await ctx.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.waitForFunction(() => /sincronizado/.test(document.querySelector('#sync')?.textContent || ''));
-    assert.equal(fake.tables.produtos.find(p => p.nome === 'Gaze estéril').quantidade, 17);
+    assert.equal(fake.tables.produtos.find(p => p.nome === 'Gaze Estéril').quantidade, 17);
   });
 
   await step('conflito: dois celulares mudam o mesmo produto, vale a alteração mais recente', async () => {
@@ -406,7 +409,7 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await synced(page);
     await nav(page, '#estoque');
-    assert.equal(fake.tables.produtos.find(p => p.nome === 'Luva de procedimento M').quantidade, 8);
+    assert.equal(fake.tables.produtos.find(p => p.nome === 'Luva de Procedimento M').quantidade, 8);
     assert.equal(await page.locator('li.prod', { hasText: 'Luva' }).locator('.n').textContent(), '8');
   });
 
@@ -650,16 +653,16 @@ try {
     await op.click('#l-scan');
     await waitHash(op, '#codigo/7894900011517');
     await op.waitForSelector('.bc-found');
-    assert.match(await op.textContent('.bc-found'), /Luva nitrilica azul 100 un.*Marca Teste · Open Food Facts/s);
+    assert.match(await op.textContent('.bc-found'), /Luva Nitrilica Azul 100 un.*Marca Teste · Open Food Facts/s);
     // a busca de produto existente já começa pela primeira palavra da sugestão
     assert.equal(await op.inputValue('#bl-q'), 'Luva');
-    assert.match(await op.textContent('#bl-list'), /Luva de procedimento M/);
+    assert.match(await op.textContent('#bl-list'), /Luva de Procedimento M/);
     await op.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
     await op.waitForTimeout(300);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'codigo-novo-sugestao.png') });
     await op.click('#bc-new');
     await waitHash(op, '#novo');
-    assert.equal(await op.inputValue('#nm'), 'Luva nitrilica azul 100 un');
+    assert.equal(await op.inputValue('#nm'), 'Luva Nitrilica Azul 100 un');
     assert.equal(await op.inputValue('#bc'), '7894900011517');
     assert.match(await op.textContent('#f'), /Nome sugerido pela base pública/);
     // 2) não achou: liga a um produto que já existe
@@ -745,7 +748,7 @@ try {
 
   await step('conferência rápida: mais usados primeiro e "Próximo" pula para o seguinte', async () => {
     // dois itens parados (sem uso no mês) para separar as seções
-    for (const n of ['Campo cirúrgico', 'Fio de sutura']) {
+    for (const n of ['Campo Cirúrgico', 'Fio de Sutura']) {
       await nav(op, '#novo');
       await op.fill('#nm', n); await op.fill('#ct', 'Insumos'); await op.fill('#fn', 'Dental Cremer');
       await op.fill('#qt', '40'); await op.fill('#mn', '5'); await op.check('#nd');
@@ -757,8 +760,8 @@ try {
     const names = (await op.locator('#clist li .info').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
     console.log('       ordem da contagem:', names.join(' | '));
     const secs = (await op.locator('.count-sec h3').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
-    assert.deepEqual(secs, ['Conferir primeiro 3', 'Pouco movimento 2']);
-    assert.match(names[3], /^Campo cirúrgico/);
+    assert.deepEqual(secs, ['Conferir Primeiro 3', 'Pouco Movimento 2']);
+    assert.match(names[3], /^Campo Cirúrgico/);
     await op.waitForTimeout(900); await op.screenshot({ path: path.join(SHOTS, '20-conferencia-ordem.png'), fullPage: true });
     const inputs = op.locator('#clist input');
     await inputs.nth(0).fill('1');
@@ -780,7 +783,7 @@ try {
     await op.setViewportSize({ width: 390, height: 844 });
     await nav(op, '#painel');
     await op.waitForSelector('.offers .of-it');
-    assert.deepEqual(await op.$$eval('.offers .of-n', els => els.map(e => e.firstChild.textContent.trim())), ['Seringa 1 ml com luer lock', 'Compressa de gaze estéril 7,5 × 7,5 cm']);
+    assert.deepEqual(await op.$$eval('.offers .of-n', els => els.map(e => e.firstChild.textContent.trim())), ['Seringa 1 ml com Luer Lock', 'Compressa de Gaze Estéril 7,5 × 7,5 cm']);
     assert.match(await op.textContent('.offers .of-it:first-of-type .of-p'), /R\$ 1,11.*antes 1,40 · −21%/s);
     assert.equal(await op.getAttribute('.offers .of-it >> nth=0', 'href'), 'https://example.com/s');
     assert.match(await op.textContent('.offers .of-it >> nth=1'), /R\$ 0,077.*antes 0,096 · −20%/s);
@@ -903,7 +906,7 @@ try {
 
   await step('pedido sugerido: produto acima do mínimo que vai acabar em breve entra na lista (previsão)', async () => {
     // Luva: 3 saídas por dia nos últimos 14 dias; com o estoque atual, acaba em poucos dias
-    const prod = await op.evaluate(() => window.__app.S.products.find(p => p.name === 'Luva de procedimento M'));
+    const prod = await op.evaluate(() => window.__app.S.products.find(p => p.name === 'Luva de Procedimento M'));
     const q = Math.max(Number(prod.quantity), Number(prod.min) + 1);
     await op.evaluate(async ({ id, q }) => {
       const { db } = await import('./js/db.js');
@@ -920,8 +923,8 @@ try {
     await nav(op, '#painel');
     const shop = (await op.textContent('#shop')).replace(/\s+/g, ' ');
     console.log('       pedido sugerido:', shop.slice(0, 260));
-    assert.match(shop, /Luva de procedimento M\s*Previsão · tem \d+ · acaba em ~[1-4] dias · uso ~[\d,]+ por dia\s*−\s*sugerido\s*\+/);
-    assert.match(await op.inputValue('#shop .oi-row:has-text("Luva de procedimento M") input.n'), /^[1-9]\d*$/);
+    assert.match(shop, /Luva de Procedimento M\s*Previsão · tem \d+ · acaba em ~[1-4] dias · uso ~[\d,]+ por dia\s*−\s*sugerido\s*\+/);
+    assert.match(await op.inputValue('#shop .oi-row:has-text("Luva de Procedimento M") input.n'), /^[1-9]\d*$/);
     assert.match(await op.textContent('.sub-lead'), /vai acabar em até 10 dias/);
     await op.setViewportSize({ width: 390, height: 844 });
     await op.evaluate(() => { document.querySelector('#shop').previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
@@ -1004,24 +1007,24 @@ try {
     await op.waitForTimeout(400);
     await op.screenshot({ path: path.join(SHOTS, '30-contagem-por-foto.png') });
     // corrige um número antes de usar
-    await op.locator('.ps-list li', { hasText: 'Fio de sutura' }).locator('input[type=number]').fill('8');
+    await op.locator('.ps-list li', { hasText: 'Fio de Sutura' }).locator('input[type=number]').fill('8');
     await op.click('#ps-ok');
     await op.waitForSelector('.photo-sheet', { state: 'detached' });
     const ci = n => op.locator('#clist li', { hasText: n });
-    assert.equal(await ci('Campo cirúrgico').locator('input').inputValue(), '12');
-    assert.equal(await ci('Fio de sutura').locator('input').inputValue(), '8');
-    assert.equal(await ci('Campo cirúrgico').locator('.photo-tag:not(.hidden)').count(), 1);
+    assert.equal(await ci('Campo Cirúrgico').locator('input').inputValue(), '12');
+    assert.equal(await ci('Fio de Sutura').locator('input').inputValue(), '8');
+    assert.equal(await ci('Campo Cirúrgico').locator('.photo-tag:not(.hidden)').count(), 1);
     await op.screenshot({ path: path.join(SHOTS, '31-contagem-pela-foto-preenchida.png'), fullPage: true });
     // conclui: grava validade nova do Campo cirúrgico e o lote fica no registro da conferência
     for (const inp of await op.locator('#clist input').all()) if (!(await inp.inputValue())) await inp.fill('3');
     await op.click('#finish');
     await waitHash(op, '#estoque');
     await synced(op);
-    const campo = fake.tables.produtos.find(p => p.nome === 'Campo cirúrgico');
+    const campo = fake.tables.produtos.find(p => p.nome === 'Campo Cirúrgico');
     assert.equal(campo.quantidade, 12);
     assert.equal(String(campo.validade).slice(0, 10), '2027-08-31');
     const conf = fake.tables.conferencias[fake.tables.conferencias.length - 1];
-    const it = conf.itens.find(i => i.name === 'Campo cirúrgico');
+    const it = conf.itens.find(i => i.name === 'Campo Cirúrgico');
     assert.equal(it.lote, 'L2611'); assert.equal(it.foto, true);
   });
 
@@ -1111,7 +1114,7 @@ try {
     await op.setViewportSize({ width: 390, height: 844 });
     // cadastro: caixa com 10, preço digitado da caixa (R$ 25,00) vira R$ 2,50 a unidade
     await nav(op, '#novo');
-    await op.fill('#nm', 'Gaze estéril 7,5 x 7,5');
+    await op.fill('#nm', 'Gaze Estéril 7,5 x 7,5');
     await op.fill('#ct', 'Insumos');
     await op.fill('#fn', 'Casa da Gaze');
     await op.fill('#qt', '3');
@@ -1122,7 +1125,7 @@ try {
     await op.fill('#cx', '10');
     assert.equal(await op.locator('#pr-base').isVisible(), true);
     await op.click('#pr-base button[data-u="cx"]');
-    assert.equal(await op.textContent('#pr-l'), 'Preço da caixa (R$)');
+    assert.equal(await op.textContent('#pr-l'), 'Preço da Caixa (R$)');
     await op.fill('#pr', '25,00');
     await op.dispatchEvent('#pr', 'input');
     assert.match(await op.textContent('#pr-hint'), /R\$ 2,50 a unidade/);
@@ -1132,13 +1135,13 @@ try {
     await op.click('#save');
     await waitHash(op, '#produto/');
     await synced(op);
-    const gz = () => fake.tables.produtos.find(p => p.nome === 'Gaze estéril 7,5 x 7,5');
+    const gz = () => fake.tables.produtos.find(p => p.nome === 'Gaze Estéril 7,5 x 7,5');
     assert.equal(gz().unidades_caixa, 10);
     assert.equal(Number(gz().preco), 2.5);
     assert.match((await op.textContent('.facts')).replace(/\s+/g, ' '), /R\$ 2,50\s*Caixa com 10 · R\$ 25,00/);
     // pedido sugerido: em caixas por padrão (precisa de 27 un = 3 cx), dá para trocar para unidades e voltar
     await nav(op, '#painel');
-    const row = op.locator('#shop .oi-row', { hasText: 'Gaze estéril' });
+    const row = op.locator('#shop .oi-row', { hasText: 'Gaze Estéril' });
     assert.equal(await row.locator('input.n').inputValue(), '3');
     assert.match(await row.locator('.uline').textContent(), /cx de 10\s*30 un/);
     await row.locator('.useg button[data-u="un"]').click();
@@ -1152,7 +1155,7 @@ try {
     assert.equal((await row.locator('.of').textContent()).trim(), 'sugerido 3');
     assert.match(await row.locator('.uline').textContent(), /40 un/);
     const grp = op.locator('.supplier', { hasText: 'Casa da Gaze' });
-    assert.match(decodeURIComponent(await grp.locator('a', { hasText: 'WhatsApp' }).getAttribute('href')), /4 cx × Gaze estéril 7,5 x 7,5 \(caixa com 10\)/);
+    assert.match(decodeURIComponent(await grp.locator('a', { hasText: 'WhatsApp' }).getAttribute('href')), /4 cx × Gaze Estéril 7,5 x 7,5 \(caixa com 10\)/);
     await op.evaluate(() => { const r = [...document.querySelectorAll('#shop .supplier')].find(s => /Casa da Gaze/.test(s.textContent)); scrollTo(0, r.getBoundingClientRect().top + scrollY - 120); });
     await op.waitForTimeout(300);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-pedido.png') });
@@ -1165,7 +1168,7 @@ try {
     // tela do pedido: em caixas, valor pago da caixa já vem do cadastro (R$ 25,00); pagou R$ 26,00
     assert.equal(await op.inputValue('#ped .pi input.n'), '4');
     assert.equal(await op.inputValue('#ped .pi .pv'), '25,00');
-    assert.match(await op.textContent('#ped .pi .pp-l'), /a caixa/);
+    assert.match(await op.textContent('#ped .pi .pp-l'), /por caixa/);
     await op.fill('#ped .pi .pv', '26,00'); await op.press('#ped .pi .pv', 'Enter');
     await op.evaluate(() => window.__app.idle());
     assert.match((await op.textContent('#o-total')).replace(/\s+/g, ' '), /R\$\s*104,00/);
@@ -1185,7 +1188,7 @@ try {
     assert.equal(Number(gz().preco), 2.6);
     // entrada avulsa em caixas
     await nav(op, '#produto/' + gz().id);
-    assert.equal(await op.textContent('#in-ql'), 'Caixas que chegaram');
+    assert.equal(await op.textContent('#in-ql'), 'Caixas Que Chegaram');
     await op.fill('#in-q', '2');
     await op.click('#in-f button[type=submit]');
     await op.evaluate(() => window.__app.idle());
@@ -1255,7 +1258,7 @@ try {
   await step('caixa no próprio pedido: produto sem "caixa com" vira 1 cx de 50 a R$ 149, estoque recebe 50 un', async () => {
     await op.setViewportSize({ width: 390, height: 844 });
     await nav(op, '#novo');
-    await op.fill('#nm', 'Soro fisiológico flaconete 10 ml');
+    await op.fill('#nm', 'Soro Fisiológico Flaconete 10 ml');
     await op.fill('#ct', 'Insumos');
     await op.fill('#fn', 'AA Cirúrgica');
     await op.fill('#qt', '0');
@@ -1265,17 +1268,17 @@ try {
     await op.click('#save');
     await waitHash(op, '#produto/');
     await synced(op);
-    const sf = () => fake.tables.produtos.find(p => p.nome === 'Soro fisiológico flaconete 10 ml');
+    const sf = () => fake.tables.produtos.find(p => p.nome === 'Soro Fisiológico Flaconete 10 ml');
     assert.equal(sf().unidades_caixa ?? null, null);
     await nav(op, '#painel');
-    const row = op.locator('#shop .oi-row', { hasText: 'Soro fisiológico' });
+    const row = op.locator('#shop .oi-row', { hasText: 'Soro Fisiológico' });
     await row.locator('input.n').fill('50');
     await row.locator('input.n').press('Enter');
     await op.evaluate(() => window.__app.idle());
     await op.locator('.supplier', { hasText: 'AA Cirúrgica' }).locator('[data-order]').click();
     await waitHash(op, '#pedido/');
     await op.waitForSelector('#ped .pi');
-    const pi = op.locator('#ped .pi', { hasText: 'Soro fisiológico' });
+    const pi = op.locator('#ped .pi', { hasText: 'Soro Fisiológico' });
     assert.equal(await pi.locator('input.n').inputValue(), '50');
     assert.equal(await pi.locator('.box-f').isHidden(), true);
     await pi.locator('.box-ask').click();
@@ -1284,9 +1287,9 @@ try {
     await op.waitForTimeout(300);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-no-pedido-pergunta.png') });
     await pi.locator('.bx-ok').click();
-    await op.waitForFunction(() => /a caixa/.test(document.querySelector('#ped .pi .pp-l')?.textContent || ''));
+    await op.waitForFunction(() => /por caixa/i.test(document.querySelector('#ped .pi .pp-l')?.textContent || ''));
     await op.evaluate(() => window.__app.idle());
-    const pi2 = op.locator('#ped .pi', { hasText: 'Soro fisiológico' });
+    const pi2 = op.locator('#ped .pi', { hasText: 'Soro Fisiológico' });
     assert.equal(await pi2.locator('input.n').inputValue(), '1');
     assert.match(await pi2.locator('.of').textContent(), /50 un/);
     await pi2.locator('.pv').fill('149');

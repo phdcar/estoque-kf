@@ -4,6 +4,7 @@
 // Regra de conflito: no produto, vence a alteração mais recente (atualizado_em).
 import { db } from './db.js';
 import { CONFIG } from './config.js';
+import { titleCase as tc } from './titulo.js';
 
 let client = null;
 const listeners = new Set();
@@ -87,6 +88,8 @@ export async function removeMember(userId) {
 }
 
 // ---------- conversões ----------
+// Nomes de produto, categoria e fornecedor chegam sempre no padrão do app (titulo.js),
+// mesmo que outro celular com versão antiga tenha salvo de outro jeito.
 const toRemoteProduct = p => ({
   id: p.id, nome: p.name, quantidade: p.quantity, minimo: p.min, ideal: Number(p.ideal) >= 1 ? Number(p.ideal) : null, foto_chave: p.photoKey || null,
   fornecedor: p.supplier || null, categoria: p.category || null, validade: /^\d{4}-/.test(p.expiry || '') ? p.expiry : null, sem_validade: p.expiry === 'ND',
@@ -95,8 +98,8 @@ const toRemoteProduct = p => ({
   preco: p.price != null && p.price !== '' ? Number(p.price) : null, codigo_barras: p.barcode || null, unidades_caixa: Number(p.perBox) >= 2 ? Number(p.perBox) : null, lotes: (p.lots || []).map(l => ({ id: l.id, validade: l.expiry, qtd: Number(l.qty) })),
 });
 const fromRemoteProduct = r => ({
-  id: r.id, name: r.nome, quantity: r.quantidade, min: r.minimo, ideal: r.ideal ?? null, photoKey: r.foto_chave || null,
-  supplier: r.fornecedor || '', category: r.categoria || '', expiry: r.sem_validade ? 'ND' : (r.validade ? String(r.validade).slice(0, 10) : ''),
+  id: r.id, name: tc(r.nome), quantity: r.quantidade, min: r.minimo, ideal: r.ideal ?? null, photoKey: r.foto_chave || null,
+  supplier: tc(r.fornecedor || ''), category: tc(r.categoria || ''), expiry: r.sem_validade ? 'ND' : (r.validade ? String(r.validade).slice(0, 10) : ''),
   createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
   updatedAt: new Date(r.atualizado_em).toISOString(), updatedBy: r.atualizado_por, deleted: r.excluido,
   price: r.preco != null ? Number(r.preco) : null, barcode: r.codigo_barras || '', perBox: Number(r.unidades_caixa) >= 2 ? Number(r.unidades_caixa) : null, lots: Array.isArray(r.lotes) ? r.lotes.map(l => ({ id: l.id, expiry: String(l.validade).slice(0, 10), qty: Number(l.qtd) })) : [],
@@ -106,8 +109,8 @@ const toRemoteMove = m => ({
   preco: m.price ?? null, fornecedor: m.supplier || null, pedido_id: m.orderId || null, obs: m.note || null, por_nome: m.by, feito_em: m.at,
 });
 const fromRemoteMove = r => ({
-  id: r.id, productId: r.produto_id, name: r.produto, type: r.tipo, delta: r.delta, before: r.antes, after: r.depois,
-  price: r.preco != null ? Number(r.preco) : null, supplier: r.fornecedor || '', orderId: r.pedido_id || null, note: r.obs || '', by: r.por_nome,
+  id: r.id, productId: r.produto_id, name: tc(r.produto), type: r.tipo, delta: r.delta, before: r.antes, after: r.depois,
+  price: r.preco != null ? Number(r.preco) : null, supplier: tc(r.fornecedor || ''), orderId: r.pedido_id || null, note: r.obs || '', by: r.por_nome,
   at: new Date(r.feito_em).toISOString(),
 });
 const toRemoteOrder = o => ({
@@ -115,11 +118,11 @@ const toRemoteOrder = o => ({
   recebido_em: o.receivedAt || null, recebido_por: o.receivedBy || null, atualizado_em: o.updatedAt,
 });
 const fromRemoteOrder = r => ({
-  id: r.id, supplier: r.fornecedor, items: (r.itens || []).map(i => ({ id: i.id, name: i.nome, qty: i.qtd, price: i.preco ?? null, received: i.recebido ?? undefined, ...(i.caixa ? { box: i.caixa, boxes: i.caixas } : {}) })), status: r.status, createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
+  id: r.id, supplier: tc(r.fornecedor), items: (r.itens || []).map(i => ({ id: i.id, name: tc(i.nome), qty: i.qtd, price: i.preco ?? null, received: i.recebido ?? undefined, ...(i.caixa ? { box: i.caixa, boxes: i.caixas } : {}) })), status: r.status, createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
   receivedAt: r.recebido_em ? new Date(r.recebido_em).toISOString() : null, receivedBy: r.recebido_por, updatedAt: new Date(r.atualizado_em).toISOString(),
 });
 const toRemoteSupplier = s => ({ id: s.name, whatsapp: s.phone || null, prazo_dias: Number(s.leadDays) >= 1 ? Number(s.leadDays) : null, atualizado_em: s.updatedAt });
-const fromRemoteSupplier = r => ({ name: r.id, phone: r.whatsapp || '', leadDays: r.prazo_dias ?? null, updatedAt: new Date(r.atualizado_em).toISOString() });
+const fromRemoteSupplier = r => ({ name: tc(r.id), phone: r.whatsapp || '', leadDays: r.prazo_dias ?? null, updatedAt: new Date(r.atualizado_em).toISOString() });
 const toRemoteCount = c => ({
   id: c.id, dia: c.date, feita_em: c.at, por_nome: c.by, por_papel: c.role, itens: c.items || [],
   justificativa: c.justification || null, dias: c.days || null,

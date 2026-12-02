@@ -110,7 +110,7 @@ export class FakeSupabase {
       if (!b.imagem || !/^\/9j\//.test(b.imagem)) return json(400, { erro: 'Foto ausente ou grande demais.' });
       const byName = n => (b.produtos || []).find(p => p.nome.startsWith(n));
       const itens = [];
-      const c = byName('Campo cirúrgico'), f = byName('Fio de sutura');
+      const c = byName('Campo Cirúrgico'), f = byName('Fio de Sutura');
       if (c) itens.push({ produto_id: c.id, quantidade: 12, validade: '2027-08-31', lote: 'L2611', certeza: 'alta', obs: '' });
       if (f) itens.push({ produto_id: f.id, quantidade: 7, validade: '2027-03', lote: null, certeza: 'media', obs: '2 caixas atrás, contei pela lateral' });
       return json(200, { itens, outros: ['Luvas de procedimento'] });
