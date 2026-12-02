@@ -12,7 +12,7 @@ import { scanBarcode } from './scanner.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.7';
+export const APP_VERSION = '0.9.8';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -582,14 +582,11 @@ async function viewDashboard() {
   const drafts = loadOrderQty();
   for (const id of Object.keys(drafts)) if (!list.some(g => !openOf(g.supplier) && g.items.some(i => i.id === id))) delete drafts[id];
   saveOrderQty(drafts);
-  const chosen = (g, i) => {
-    const o = openOf(g.supplier);
-    if (o) { const it = o.items.find(x => x.id === i.id); return it ? Number(it.qty) : 0; }
-    const d = loadOrderQty()[i.id];
-    return Number.isInteger(d) && d >= 0 ? d : i.need;
-  };
-  const picked = g => g.items.map(i => ({ ...i, need: chosen(g, i) })).filter(i => i.need > 0);
-  const waHref = g => whatsappUrl(orderText(g.supplier, picked(g).map(i => ({ qty: i.need, name: i.name })), now()));
+  // com caixa (produto com "caixa com N"), o pedido pode ser em caixas; o estoque segue em unidades
+  const chosen = (g, i) => orderChoice(openOf(g.supplier), i, boxOf(S.products.find(x => x.id === i.id)));
+  const picked = g => g.items.map(i => ({ ...i, pick: chosen(g, i) })).filter(i => i.pick.units > 0);
+  const waHref = g => whatsappUrl(orderText(g.supplier, picked(g).map(i => i.pick.cx
+    ? { qty: `${i.pick.q} cx`, name: `${i.name} (caixa com ${i.pick.box})` } : { qty: i.pick.q, name: i.name }), now()));
   const months = expiriesByMonth(S.products, now(), 6);
   const h = now().getHours();
   const hello = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -669,15 +666,17 @@ async function viewDashboard() {
     if (!items.length) return toast('Nenhum item com quantidade para pedir.');
     const ts = new Date().toISOString();
     const o = { id: uuid(), supplier: g.supplier, status: 'feito', createdAt: ts, createdBy: S.profile.name, updatedAt: ts, _dirty: true,
-      items: items.map(i => { const pr = S.products.find(x => x.id === i.id); return { id: i.id, name: i.name, qty: i.need, price: pr?.price ?? null }; }) };
+      items: items.map(i => { const pr = S.products.find(x => x.id === i.id);
+        return { id: i.id, name: i.name, qty: i.pick.units, price: pr?.price ?? null, ...(i.pick.cx ? { box: i.pick.box, boxes: i.pick.q } : {}) }; }) };
     const left = loadOrderQty();
     for (const i of g.items) delete left[i.id];
     saveOrderQty(left);
-    await db.put('orders', o); cloud.syncSoon(); toast(`Pedido para ${g.supplier} registrado.`); render();
+    await db.put('orders', o); cloud.syncSoon(); toast('Pedido registrado. Confira o valor pago de cada item.'); go('#pedido/' + o.id);
   });
   const sh = $('#share');
   if (sh) sh.onclick = async () => {
-    const text = shoppingText(list.map(g => ({ ...g, items: picked(g) })).filter(g => g.items.length), now());
+    const text = shoppingText(list.map(g => ({ ...g, items: picked(g).map(i => ({ ...i, need: i.pick.cx ? `${i.pick.q} cx de ${i.pick.box}` : i.pick.q })) }))
+      .filter(g => g.items.length), now());
     try {
       if (navigator.share) { await navigator.share({ title: 'Reposição de estoque · Clínica KF', text }); return; }
       await navigator.clipboard.writeText(text);
@@ -692,17 +691,47 @@ async function viewDashboard() {
 }
 
 // ---------- quantidade ajustável no pedido sugerido (versão 0.9.7) ----------
+// Antes do pedido, o ajuste fica guardado neste aparelho; depois do pedido, muda o próprio pedido.
+// Produto com "caixa com N" pode ser pedido em caixas (cx) ou unidades (un); o estoque segue em unidades.
 const ORDER_QTY = 'kf-pedido-qtd';
 function loadOrderQty() { try { return JSON.parse(localStorage.getItem(ORDER_QTY) || '{}') || {}; } catch { return {}; } }
 function saveOrderQty(m) { try { localStorage.setItem(ORDER_QTY, JSON.stringify(m)); } catch { /* ignore */ } }
+const boxOf = p => Number(p?.perBox) >= 2 ? Number(p.perBox) : 0;
+const inBoxes = (units, box) => Math.ceil(units / box);
+const fmtMoney = v => Number(v).toFixed(2).replace('.', ',');
+// sugestão do app na unidade escolhida
+const sugIn = (need, box, cx) => cx ? inBoxes(need, box) : need;
+// o que está escolhido para o item: { q (na unidade escolhida), cx, box, units, sug }
+function orderChoice(o, i, box) {
+  if (o) {
+    const it = o.items.find(x => x.id === i.id);
+    const ib = Number(it?.box) >= 2 ? Number(it.box) : box;
+    const cx = it ? !!it.box : !!box;
+    const q = it ? (cx ? Number(it.boxes) : Number(it.qty)) : 0;
+    return { q, cx, box: ib, units: it ? Number(it.qty) : 0, sug: sugIn(i.need, ib, cx) };
+  }
+  const d = loadOrderQty()[i.id];
+  const cx = !!box && (d && typeof d === 'object' ? !!d.cx : true);
+  const sug = sugIn(i.need, box, cx);
+  const q = d && typeof d === 'object' && Number.isInteger(d.q) && d.q >= 0 ? d.q : sug;
+  return { q, cx, box, units: cx ? q * box : q, sug };
+}
+// texto da quantidade de um item de pedido: "2 cx de 50 (100 un)" ou "45"
+const qtyText = i => i.box ? `${i.boxes} cx de ${i.box} (${i.qty} un)` : `${i.qty}`;
+const orderLine = i => i.box ? { qty: `${i.boxes} cx`, name: `${i.name} (caixa com ${i.box})` } : { qty: i.qty, name: i.name };
 const oqCap = (q, sug) => q === sug ? 'sugerido' : `sugerido ${sug}`;
-function oqRow(g, i, q) {
+// seletor un / cx de N (aparece só em produto vendido em caixa)
+const unitSeg = (box, cx, extra = '') => box ? `<span class="useg" role="group" aria-label="Pedir em unidades ou caixas">
+    <button type="button" class="${cx ? '' : 'on'}" data-u="un" aria-pressed="${!cx}">un</button><button type="button" class="${cx ? 'on' : ''}" data-u="cx" aria-pressed="${cx}">cx de ${box}</button></span>${extra}` : '';
+const eqUnits = c => c.cx ? `<span class="eq">${c.units} un</span>` : '';
+function oqRow(g, i, c) {
   const note = i.reason === 'previsao' ? `<b class="fc">Previsão</b> · ${itemNote(i).replace(/, /g, ' · ')}` : cap(itemNote(i)).replace(/, /g, ' · ');
-  return `<div class="it oi-row ${q === 0 ? 'off' : ''}" data-id="${i.id}" data-sup="${esc(g.supplier)}" data-sug="${i.need}">
-    <a class="nm" href="#produto/${i.id}">${esc(i.name)}<small>${note}${i.perDay ? ` · uso ${rateText(i.perDay)}` : ''}</small></a>
-    <div class="qty oq ${q !== i.need ? 'chg' : ''}">
+  return `<div class="it oi-row ${c.q === 0 ? 'off' : ''}" data-id="${i.id}" data-sup="${esc(g.supplier)}" data-need="${i.need}">
+    <div class="nm"><a href="#produto/${i.id}">${esc(i.name)}<small>${note}${i.perDay ? ` · uso ${rateText(i.perDay)}` : ''}</small></a>
+      ${c.box ? `<div class="uline">${unitSeg(c.box, c.cx, eqUnits(c))}</div>` : ''}</div>
+    <div class="qty oq ${c.q !== c.sug ? 'chg' : ''}">
       <button type="button" class="secondary" data-oq="-1" aria-label="Pedir menos ${esc(i.name)}">−</button>
-      <label class="ov"><input class="n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${q}" aria-label="Quantidade a pedir de ${esc(i.name)}"><span class="of">${oqCap(q, i.need)}</span></label>
+      <label class="ov"><input class="n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${c.q}" aria-label="Quantidade a pedir de ${esc(i.name)}"><span class="of">${oqCap(c.q, c.sug)}</span></label>
       <button type="button" class="secondary" data-oq="1" aria-label="Pedir mais ${esc(i.name)}">+</button>
     </div>
   </div>`;
@@ -711,51 +740,63 @@ function oqRow(g, i, q) {
 // para que toques rápidos ou uma sincronização no meio do caminho nunca percam um ajuste
 let oqQueue = Promise.resolve();
 function bindOrderQty(shop, { list, waHref }) {
-  const apply = async (id, sup, sug, { delta = 0, value = null }) => {
+  // how: { delta } | { value } | { cx } (troca un/cx convertendo a quantidade)
+  const apply = async (id, sup, need, how) => {
     const g = list.find(x => x.supplier === sup);
+    const item = g.items.find(x => x.id === id);
+    const pbox = boxOf(S.products.find(x => x.id === id));
     const o = (await db.all('orders')).find(x => x.status === 'feito' && x.supplier === sup);
-    let q;
+    const cur = orderChoice(o, item, pbox);
+    let { cx, box } = cur;
+    let q = cur.q;
+    if (how.cx != null && how.cx !== cx && box) { cx = how.cx; q = cx ? inBoxes(q, box) : q * box; }
+    else if (how.value != null) q = how.value;
+    else q += how.delta || 0;
+    q = Math.max(0, Math.min(9999, q));
     if (o) {
       const k = o.items.findIndex(x => x.id === id);
-      const prev = k >= 0 ? Number(o.items[k].qty) : 0;
-      q = Math.max(0, Math.min(9999, value != null ? value : prev + delta));
       if (q === 0 && k >= 0 && o.items.length === 1) {
         q = 1;
         toast('Para desistir do pedido inteiro, abra o pedido e toque em Cancelar pedido.');
       }
-      if (q !== prev) {
-        if (k >= 0 && q === 0) o.items.splice(k, 1);
-        else if (k >= 0) o.items[k] = { ...o.items[k], qty: q };
-        else { const pr = S.products.find(x => x.id === id); o.items.push({ id, name: g.items.find(x => x.id === id).name, qty: q, price: pr?.price ?? null }); }
-        o.updatedAt = new Date().toISOString(); o._dirty = true;
-        await db.put('orders', o);
-        const i = S.orders.findIndex(x => x.id === o.id);
-        if (i >= 0) S.orders[i] = o;
-        cloud.syncSoon();
-      }
+      const units = cx ? q * box : q;
+      const next = { ...(k >= 0 ? o.items[k] : { id, name: item.name, price: S.products.find(x => x.id === id)?.price ?? null }), qty: units };
+      if (cx) Object.assign(next, { box, boxes: q }); else { next.box = undefined; next.boxes = undefined; }
+      if (k >= 0 && q === 0) o.items.splice(k, 1);
+      else if (k >= 0) o.items[k] = JSON.parse(JSON.stringify(next));
+      else if (q > 0) o.items.push(JSON.parse(JSON.stringify(next)));
+      o.updatedAt = new Date().toISOString(); o._dirty = true;
+      await db.put('orders', o);
+      const i = S.orders.findIndex(x => x.id === o.id);
+      if (i >= 0) S.orders[i] = o;
+      cloud.syncSoon();
     } else {
       const drafts = loadOrderQty();
-      const prev = Number.isInteger(drafts[id]) ? drafts[id] : sug;
-      q = Math.max(0, Math.min(9999, value != null ? value : prev + delta));
-      if (q === sug) delete drafts[id]; else drafts[id] = q;
+      const sug = sugIn(need, box, cx);
+      if (q === sug && cx === !!box) delete drafts[id]; else drafts[id] = { q, cx };
       saveOrderQty(drafts);
     }
     // a tela pode ter sido redesenhada enquanto isso: atualiza a linha que está visível agora
     const row = $$('#shop .oi-row').find(r => r.dataset.id === id && r.dataset.sup === sup);
     if (!row) return;
+    const c = orderChoice(o, item, pbox);
     const inp = $('input.n', row);
-    if (document.activeElement !== inp) inp.value = q;
-    $('.of', row).textContent = oqCap(q, sug);
-    $('.oq', row).classList.toggle('chg', q !== sug);
-    row.classList.toggle('off', q === 0);
+    if (document.activeElement !== inp) inp.value = c.q;
+    $('.of', row).textContent = oqCap(c.q, c.sug);
+    $('.oq', row).classList.toggle('chg', c.q !== c.sug);
+    row.classList.toggle('off', c.q === 0);
+    const ul = $('.uline', row);
+    if (ul) ul.innerHTML = unitSeg(c.box, c.cx, eqUnits(c));
     if (!o) { const wa = $$('#shop [data-wa]').find(a => a.dataset.wa === sup); if (wa) wa.href = waHref(g); }
   };
   const set = (row, how) => {
-    const args = [row.dataset.id, row.dataset.sup, Number(row.dataset.sug), how];
+    const args = [row.dataset.id, row.dataset.sup, Number(row.dataset.need), how];
     oqQueue = oqQueue.then(() => apply(...args)).catch(err => { console.error(err); toast('Não foi possível salvar a quantidade.'); });
     return oqQueue;
   };
   shop.addEventListener('click', e => {
+    const u = e.target.closest('.useg button[data-u]');
+    if (u) { set(u.closest('.oi-row'), { cx: u.dataset.u === 'cx' }); return; }
     const b = e.target.closest('button[data-oq]');
     if (!b) return;
     const row = b.closest('.oi-row');
@@ -769,6 +810,26 @@ function bindOrderQty(shop, { list, waHref }) {
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
     inp.addEventListener('change', () => { const row = inp.closest('.oi-row'); set(row, { value: Math.round(Number(inp.value)) || 0 }); });
   }
+}
+
+// seletor un / cx nos formulários (entrada e recebimento): troca rótulos e converte os valores digitados
+function bindUnitForm(scope, box, { qty, price, qtyLabel, priceLabel, onChange } = {}) {
+  const seg = $('.useg', scope);
+  if (!seg) return () => false;
+  const isCx = () => $('button[data-u="cx"]', seg).classList.contains('on');
+  seg.onclick = e => {
+    const b = e.target.closest('button[data-u]');
+    if (!b) return;
+    const cx = b.dataset.u === 'cx';
+    if (cx === isCx()) return;
+    $$('button', seg).forEach(x => { const on = (x.dataset.u === 'cx') === cx; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    if (qty && qty.value.trim()) { const n = Number(qty.value); if (Number.isFinite(n)) qty.value = cx ? inBoxes(n, box) : n * box; }
+    if (price && price.value.trim()) { const v = parsePrice(price.value); if (v != null) price.value = fmtMoney(cx ? v * box : v / box); }
+    if (qtyLabel) qtyLabel.textContent = qtyLabel.dataset[cx ? 'cx' : 'un'];
+    if (priceLabel) priceLabel.textContent = priceLabel.dataset[cx ? 'cx' : 'un'];
+    onChange?.(cx);
+  };
+  return isCx;
 }
 
 // ---------- tela: lista de produtos ----------
@@ -932,8 +993,9 @@ function productExtras(p) {
     </div>`}
     <h3>Registrar entrada</h3>
     <form class="card inline-form" id="in-f">
-      <div class="row"><div><label for="in-q">Quantidade que chegou</label><input type="number" id="in-q" inputmode="numeric" min="1" step="1" placeholder="Ex.: 10"></div>
-        <div><label for="in-p">Preço unitário (R$)</label><input type="text" id="in-p" inputmode="decimal" placeholder="Opcional" value="${p.price != null ? Number(p.price).toFixed(2).replace('.', ',') : ''}"></div></div>
+      ${boxOf(p) ? `<div class="pr-base" id="in-u"><span class="muted">Chegou em</span>${unitSeg(boxOf(p), true)}</div>` : ''}
+      <div class="row"><div><label for="in-q" id="in-ql" data-un="Unidades que chegaram" data-cx="Caixas que chegaram">${boxOf(p) ? 'Caixas que chegaram' : 'Quantidade que chegou'}</label><input type="number" id="in-q" inputmode="numeric" min="1" step="1" placeholder="Ex.: ${boxOf(p) ? 2 : 10}"></div>
+        <div><label for="in-p" id="in-pl" data-un="Preço da unidade (R$)" data-cx="Preço da caixa (R$)">${boxOf(p) ? 'Preço da caixa (R$)' : 'Preço unitário (R$)'}</label><input type="text" id="in-p" inputmode="decimal" placeholder="Opcional" value="${p.price != null ? fmtMoney(Number(p.price) * (boxOf(p) || 1)) : ''}"></div></div>
       ${nd ? '' : `<label for="in-d">Validade deste lote</label><input type="date" id="in-d">`}
       <div class="hint">Use quando chegar mercadoria fora de um pedido. A quantidade entra no estoque${nd ? '' : ' e o lote passa a contar na validade'}.</div>
       <button type="submit" class="block">${I.inbox}Lançar entrada</button>
@@ -974,19 +1036,23 @@ function bindProductExtras(p) {
     await db.put('products', touch(addLot(cur, { id: uuid(), expiry: d, qty: q })));
     cloud.syncSoon(); toast('Lote separado.'); render();
   };
+  const box = boxOf(p);
+  const inCx = box ? bindUnitForm($('#in-u'), box, { qty: $('#in-q'), price: $('#in-p'), qtyLabel: $('#in-ql'), priceLabel: $('#in-pl') }) : () => false;
   $('#in-f').onsubmit = async e => {
     e.preventDefault();
-    const q = Number($('#in-q').value);
-    if (!(Number.isInteger(q) && q >= 1)) return toast('Informe quantas unidades chegaram.');
+    const typed = Number($('#in-q').value);
+    if (!(Number.isInteger(typed) && typed >= 1)) return toast(inCx() ? 'Informe quantas caixas chegaram.' : 'Informe quantas unidades chegaram.');
+    const q = inCx() ? typed * box : typed;
     const pt = $('#in-p').value.trim();
-    const price = pt ? parsePrice(pt) : null;
-    if (pt && price == null) return toast('Preço inválido. Use só números, por exemplo 12,50.');
+    const typedPrice = pt ? parsePrice(pt) : null;
+    if (pt && typedPrice == null) return toast('Preço inválido. Use só números, por exemplo 12,50.');
+    const price = typedPrice != null && inCx() ? Math.round(typedPrice / box * 10000) / 10000 : typedPrice;
     const d = $('#in-d')?.value || '';
     const cur = await db.get('products', p.id);
     const m = makeMove(cur, Number(cur.quantity) + q, 'entrada', { price: price ?? cur.price ?? null });
     let next = { ...cur, quantity: Number(cur.quantity) + q, price: price ?? cur.price ?? null };
     if (/^\d{4}-\d{2}-\d{2}$/.test(d)) next = addLot(next, { id: uuid(), expiry: d, qty: q });
-    await db.saveMoves([touch(next)], [m]); cloud.syncSoon(); toast(`Entrada de ${q} lançada.`); render();
+    await db.saveMoves([touch(next)], [m]); cloud.syncSoon(); toast(`Entrada de ${q} un lançada${inCx() ? ` (${typed} cx)` : ''}.`); render();
   };
 }
 
@@ -996,57 +1062,193 @@ async function viewOrder(id) {
   if (!o) return go('#painel');
   const open = o.status === 'feito';
   const pr = i => S.products.find(x => x.id === i.id);
-  main().innerHTML = `
+  const total = items => items.reduce((n, i) => n + (i.price != null ? Number(i.price) * Number(i.qty) : 0), 0);
+  const noPrice = items => items.filter(i => i.price == null).length;
+  const totalHtml = items => `<span>Total do pedido</span><b>${noPrice(items) === items.length ? '—' : brl(total(items))}</b>${noPrice(items) ? `<small>${plural(noPrice(items), 'item sem valor', 'itens sem valor')}</small>` : ''}`;
+  if (!open) {
+    main().innerHTML = `
     <a class="back" href="#painel">${I.back}Painel</a>
     <div class="eyebrow">Pedido de compra</div>
     <h2>${esc(o.supplier)}</h2>
-    <p class="lead small">Feito em ${fmtDateTime(o.createdAt)} por ${esc(o.createdBy || '—')}.${o.status === 'recebido' ? ` Recebido em ${fmtDateTime(o.receivedAt)} por ${esc(o.receivedBy || '—')}.` : o.status === 'cancelado' ? ' Cancelado.' : ''}</p>
-    ${open ? `<div class="banner amber">${I.info}<span>Quando a mercadoria chegar, confira as quantidades, informe a validade de cada item e toque em <b>Recebido</b>. Tudo entra no estoque de uma vez.</span></div>` : ''}
-    <form id="rcv" class="card order-items" novalidate>
-      ${o.items.map((i, k) => { const p = pr(i); const nd = p?.expiry === NO_EXPIRY; return `
-        <div class="oi" data-k="${k}">
-          <div class="oh"><b>${esc(i.name)}</b><small>pedido: ${i.qty}${i.price != null ? ` · ${brl(i.price)} un` : ''}${p ? ` · tem ${p.quantity}` : ' · produto excluído'}</small></div>
-          ${open && p ? `<div class="row"><div><label>Chegou</label><input type="number" inputmode="numeric" min="0" step="1" class="r-q" value="${i.qty}"></div>
-            <div><label>Preço un. (R$)</label><input type="text" inputmode="decimal" class="r-p" value="${i.price != null ? Number(i.price).toFixed(2).replace('.', ',') : ''}" placeholder="Opcional"></div></div>
-            ${nd ? '<small class="muted">Sem validade (ND)</small>' : `<label>Validade</label><input type="date" class="r-d">`}`
-          : o.status === 'recebido' ? `<small>Recebido: <b>${i.received ?? i.qty}</b></small>` : ''}
-        </div>`; }).join('')}
-      ${open ? `<div id="rerr" class="banner red hidden"></div><button type="submit" class="block">${I.inbox}Recebido: lançar no estoque</button>` : ''}
+    <p class="lead small">Feito em ${fmtDateTime(o.createdAt)} por ${esc(o.createdBy || '—')}.${o.status === 'recebido' ? ` Recebido em ${fmtDateTime(o.receivedAt)} por ${esc(o.receivedBy || '—')}.` : ' Cancelado.'}</p>
+    <div class="card order-items">
+      ${o.items.map(i => `<div class="oi"><div class="oh"><b>${esc(i.name)}</b><small>pedido: ${qtyText(i)}${i.price != null ? ` · ${brl(i.price * (i.box || 1))} ${i.box ? 'a caixa' : 'a unidade'}` : ''}</small></div>
+        ${o.status === 'recebido' ? `<small>Recebido: <b>${i.received ?? i.qty}</b> un</small>` : ''}</div>`).join('')}
+      <div class="o-total">${totalHtml(o.items)}</div>
+    </div>`;
+    return;
+  }
+  const suppliers = [...new Set([o.supplier, ...S.products.map(p => String(p.supplier || '').trim()).filter(Boolean)])]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+  const itemHtml = (i, k) => {
+    const p = pr(i), cx = !!i.box;
+    const q = cx ? Number(i.boxes) : Number(i.qty);
+    return `<div class="pi" data-k="${k}">
+      <div class="pi-h"><b>${esc(i.name)}</b><span class="lt">${i.price != null ? brl(Number(i.price) * Number(i.qty)) : ''}</span></div>
+      <div class="pi-r">
+        <div class="qty oq">
+          <button type="button" class="secondary" data-pq="-1" aria-label="Menos ${esc(i.name)}">−</button>
+          <label class="ov"><input class="n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${q}" aria-label="Quantidade de ${esc(i.name)}"><span class="of">${cx ? `${i.qty} un` : 'unidades'}</span></label>
+          <button type="button" class="secondary" data-pq="1" aria-label="Mais ${esc(i.name)}">+</button>
+        </div>
+        <label class="pp"><span class="pp-l">Valor pago${cx ? ' a caixa' : ' a unidade'}</span><span class="pp-f"><i>R$</i><input class="pv" type="text" inputmode="decimal" maxlength="12" placeholder="0,00" value="${i.price != null ? fmtMoney(Number(i.price) * (cx ? i.box : 1)) : ''}" aria-label="Valor pago de ${esc(i.name)}"></span></label>
+      </div>
+      ${p && boxOf(p) || i.box ? `<div class="uline">${unitSeg(i.box || boxOf(p), cx)}<span class="eq">${p ? `tem ${p.quantity} un` : ''}</span></div>` : p ? `<div class="uline"><span class="eq">tem ${p.quantity} un</span></div>` : '<div class="uline"><span class="eq">produto excluído</span></div>'}
+    </div>`;
+  };
+  main().innerHTML = `
+    <a class="back" href="#painel">${I.back}Painel</a>
+    <div class="eyebrow">Pedido de compra</div>
+    <div class="sup-row"><h2 id="o-sup-n">${esc(o.supplier)}</h2>
+      <label class="sup-pick">Trocar<select id="o-sup" aria-label="Fornecedor do pedido">${suppliers.map(s => `<option ${s === o.supplier ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
+    <p class="lead small">Feito em ${fmtDateTime(o.createdAt)} por ${esc(o.createdBy || '—')}.</p>
+    <div class="card order-items" id="ped">
+      ${o.items.map(itemHtml).join('')}
+      <div class="o-total" id="o-total">${totalHtml(o.items)}</div>
+    </div>
+    <p><a class="btn secondary block" id="o-wa" target="_blank" rel="noopener" href="${whatsappUrl(orderText(o.supplier, o.items.map(orderLine), new Date(o.createdAt)))}">${I.chat}Enviar pelo WhatsApp</a></p>
+    <p><button type="button" class="block" id="o-rcv-open">${I.inbox}Receber mercadoria</button></p>
+    <form id="rcv" class="card order-items hidden" novalidate>
+      <p class="small muted" style="margin:0 0 4px">Confira o que chegou e a validade de cada item. Tudo entra no estoque de uma vez, com o valor pago.</p>
+      <div id="rcv-items"></div>
+      <div id="rerr" class="banner red hidden"></div>
+      <button type="submit" class="block">${I.inbox}Lançar no estoque</button>
     </form>
-    ${open ? `<p><a class="btn secondary block" target="_blank" rel="noopener" href="${whatsappUrl(orderText(o.supplier, o.items.map(i => ({ qty: i.qty, name: i.name })), new Date(o.createdAt)))}">${I.chat}Enviar de novo pelo WhatsApp</a></p>
-    <p><button type="button" class="block danger" id="o-cancel">Cancelar pedido</button></p>` : ''}`;
-  if (!open) return;
+    <p><button type="button" class="block danger" id="o-cancel">Cancelar pedido</button></p>`;
+
+  // cada mudança salva o pedido na hora (fila: toques rápidos nunca se perdem)
+  let q = Promise.resolve();
+  const save = mutate => {
+    q = q.then(async () => {
+      const cur = await db.get('orders', o.id);
+      if (!cur || cur.status !== 'feito') return;
+      mutate(cur);
+      cur.updatedAt = new Date().toISOString(); cur._dirty = true;
+      await db.put('orders', cur);
+      Object.assign(o, cur);
+      const k = S.orders.findIndex(x => x.id === o.id); if (k >= 0) S.orders[k] = cur;
+      cloud.syncSoon();
+      paint();
+    }).catch(err => { console.error(err); toast('Não foi possível salvar o pedido.'); });
+    oqQueue = oqQueue.then(() => q);
+    return q;
+  };
+  const paint = () => {
+    for (const el of $$('#ped .pi')) {
+      const i = o.items[Number(el.dataset.k)];
+      if (!i) continue;
+      const cx = !!i.box;
+      const inp = $('input.n', el);
+      if (document.activeElement !== inp) inp.value = cx ? i.boxes : i.qty;
+      $('.of', el).textContent = cx ? `${i.qty} un` : 'unidades';
+      $('.lt', el).textContent = i.price != null ? brl(Number(i.price) * Number(i.qty)) : '';
+      $('.pp-l', el).textContent = `Valor pago${cx ? ' a caixa' : ' a unidade'}`;
+      const pv = $('.pv', el);
+      if (document.activeElement !== pv) pv.value = i.price != null ? fmtMoney(Number(i.price) * (cx ? i.box : 1)) : '';
+      const seg = $('.useg', el);
+      if (seg) $$('button', seg).forEach(b => { const on = (b.dataset.u === 'cx') === cx; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    }
+    $('#o-total').innerHTML = totalHtml(o.items);
+    $('#o-wa').href = whatsappUrl(orderText(o.supplier, o.items.map(orderLine), new Date(o.createdAt)));
+  };
+  const setQty = (it, n) => {
+    n = Math.max(0, Math.min(9999, n));
+    if (it.box) Object.assign(it, { boxes: n, qty: n * it.box }); else it.qty = n;
+  };
+  for (const el of $$('#ped .pi')) {
+    const k = Number(el.dataset.k);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button[data-pq]');
+      if (b) {
+        const inp = $('input.n', el);
+        inp.value = Math.max(0, Number(inp.value || 0) + Number(b.dataset.pq));
+        save(c => { const it = c.items[k]; setQty(it, (it.box ? Number(it.boxes) : Number(it.qty)) + Number(b.dataset.pq)); });
+        return;
+      }
+      const u = e.target.closest('.useg button[data-u]');
+      if (u) {
+        const toCx = u.dataset.u === 'cx';
+        const box = Number(o.items[k].box) || boxOf(pr(o.items[k]));
+        save(c => {
+          const it = c.items[k];
+          if (toCx === !!it.box || !box) return;
+          if (toCx) Object.assign(it, { box, boxes: inBoxes(Number(it.qty), box), qty: inBoxes(Number(it.qty), box) * box });
+          else { delete it.box; delete it.boxes; }
+        });
+      }
+    });
+    const inp = $('input.n', el);
+    inp.addEventListener('focus', () => inp.select());
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    inp.addEventListener('change', () => { const n = Math.round(Number(inp.value)) || 0; save(c => setQty(c.items[k], n)); });
+    const pv = $('.pv', el);
+    pv.addEventListener('focus', () => pv.select());
+    pv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pv.blur(); } });
+    pv.addEventListener('change', () => {
+      const t = pv.value.trim();
+      const v = t ? parsePrice(t) : null;
+      if (t && v == null) { toast('Valor inválido. Use só números, por exemplo 12,50.'); pv.focus(); return; }
+      save(c => { const it = c.items[k]; it.price = v == null ? null : it.box ? Math.round(v / it.box * 10000) / 10000 : v; });
+    });
+  }
+  $('#o-sup').onchange = () => {
+    const s = $('#o-sup').value;
+    if (S.orders.some(x => x.id !== o.id && x.status === 'feito' && x.supplier === s)) toast(`Já existe um pedido em aberto para ${s}. Os dois ficam separados.`);
+    $('#o-sup-n').textContent = s;
+    save(c => { c.supplier = s; });
+  };
   $('#o-cancel').onclick = async () => {
     if (!confirm('Cancelar este pedido?')) return;
-    await db.put('orders', { ...o, status: 'cancelado', updatedAt: new Date().toISOString(), _dirty: true });
+    await q;
+    const cur = await db.get('orders', o.id);
+    await db.put('orders', { ...cur, status: 'cancelado', updatedAt: new Date().toISOString(), _dirty: true });
     cloud.syncSoon(); toast('Pedido cancelado.'); go('#painel');
+  };
+
+  // recebimento: aparece só quando a mercadoria chega
+  $('#o-rcv-open').onclick = async () => {
+    await q;
+    $('#rcv-items').innerHTML = o.items.map((i, k) => { const p = pr(i); const nd = p?.expiry === NO_EXPIRY; return `
+      <div class="oi" data-k="${k}">
+        <div class="oh"><b>${esc(i.name)}</b><small>pedido: ${qtyText(i)}${p ? '' : ' · produto excluído'}</small></div>
+        ${p ? `<div class="row"><div><label>${i.box ? 'Chegaram (caixas)' : 'Chegaram (unidades)'}</label><input type="number" inputmode="numeric" min="0" step="1" class="r-q" value="${i.box ? i.boxes : i.qty}"></div>
+          ${nd ? '<div><label>Validade</label><div class="nd-note">ND · sem validade</div></div>' : '<div><label>Validade</label><input type="date" class="r-d"></div>'}</div>` : ''}
+      </div>`; }).join('');
+    $('#rcv').classList.remove('hidden');
+    $('#o-rcv-open').closest('p').classList.add('hidden');
+    $('#rcv').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   $('#rcv').onsubmit = async e => {
     e.preventDefault();
+    await q;
     const err = t => { const b = $('#rerr'); b.textContent = t; b.classList.remove('hidden'); };
+    const ord = await db.get('orders', o.id);
     const products = [], moves = [], items = [];
-    for (const el of $$('.oi')) {
-      const i = o.items[Number(el.dataset.k)];
+    for (const el of $$('#rcv-items .oi')) {
+      const i = ord.items[Number(el.dataset.k)];
       const cur = await db.get('products', i.id);
       if (!cur || cur.deleted || !$('.r-q', el)) { items.push({ ...i, received: 0 }); continue; }
-      const q = Number($('.r-q', el).value);
-      if (!Number.isInteger(q) || q < 0) return err(`Quantidade inválida em ${i.name}.`);
-      const pt = $('.r-p', el).value.trim(); const price = pt ? parsePrice(pt) : null;
-      if (pt && price == null) return err(`Preço inválido em ${i.name}.`);
+      const typed = Number($('.r-q', el).value);
+      if (!Number.isInteger(typed) || typed < 0) return err(`Quantidade inválida em ${i.name}.`);
+      const got = i.box ? typed * i.box : typed;
       const d = $('.r-d', el)?.value || '';
-      if (q > 0 && cur.expiry !== NO_EXPIRY && !d) return err(`Informe a validade de ${i.name} (ou mude a quantidade para 0).`);
-      items.push({ ...i, received: q, price: price ?? i.price ?? null });
-      if (!q) continue;
-      moves.push(makeMove(cur, Number(cur.quantity) + q, 'entrada', { price: price ?? i.price ?? cur.price ?? null, supplier: o.supplier, orderId: o.id }));
-      let next = { ...cur, quantity: Number(cur.quantity) + q, price: price ?? cur.price ?? i.price ?? null };
-      if (d) next = addLot(next, { id: uuid(), expiry: d, qty: q });
+      if (got > 0 && cur.expiry !== NO_EXPIRY && !d) return err(`Informe a validade de ${i.name} (ou mude a quantidade para 0).`);
+      items.push({ ...i, received: got });
+      if (!got) continue;
+      const price = i.price ?? cur.price ?? null;
+      moves.push(makeMove(cur, Number(cur.quantity) + got, 'entrada', { price, supplier: ord.supplier, orderId: ord.id }));
+      if (i.price != null && i.price !== cur.price) moves.push(makeMove({ ...cur, quantity: Number(cur.quantity) + got }, Number(cur.quantity) + got, 'preco',
+        { note: cur.price != null ? `Antes ${brl(cur.price)}` : 'Primeiro preço', supplier: ord.supplier, orderId: ord.id, price: i.price }));
+      let next = { ...cur, quantity: Number(cur.quantity) + got, price };
+      if (d) next = addLot(next, { id: uuid(), expiry: d, qty: got });
       products.push(touch(next));
     }
     const ts = new Date().toISOString();
-    const order = { ...o, items, status: 'recebido', receivedAt: ts, receivedBy: S.profile.name, updatedAt: ts, _dirty: true };
+    const order = { ...ord, items, status: 'recebido', receivedAt: ts, receivedBy: S.profile.name, updatedAt: ts, _dirty: true };
     await db.saveMoves(products, moves, { order });
     cloud.syncSoon();
-    toast(`Pedido recebido: ${plural(moves.reduce((n, m) => n + m.delta, 0), 'unidade lançada', 'unidades lançadas')} no estoque.`);
+    toast(`Pedido recebido: ${plural(moves.filter(m => m.type === 'entrada').reduce((n, m) => n + m.delta, 0), 'unidade lançada', 'unidades lançadas')} no estoque.`);
     go('#painel');
   };
 }
@@ -1081,7 +1283,7 @@ async function viewProduct(id) {
       <div><span>Comprar</span><b class="${isLow(p) ? 'red' : 'sm muted'}">${isLow(p) ? buy(p) : buy(p) ? `${buy(p)} <small>até o ideal</small>` : 'Nada agora'}</b></div>
       <div><span>Fornecedor</span><b class="${p.supplier ? 'sm' : 'miss'}">${p.supplier ? esc(p.supplier) : 'Não informado'}</b></div>
       <div><span>Categoria</span><b class="${p.category ? 'sm' : 'miss'}">${p.category ? esc(p.category) : 'Não informada'}</b></div>
-      <div><span>Preço unitário</span><b class="sm ${p.price != null ? '' : 'muted'}">${p.price != null ? brl(p.price) : 'Não informado'}</b>${trendHtml(p)}</div>
+      <div><span>Preço unitário</span><b class="sm ${p.price != null ? '' : 'muted'}">${p.price != null ? brl(p.price) : 'Não informado'}</b>${boxOf(p) ? `<small class="bx">Caixa com ${boxOf(p)}${p.price != null ? ` · ${brl(p.price * boxOf(p))}` : ''}</small>` : ''}${trendHtml(p)}</div>
       <div><span>Valor em estoque</span><b class="sm ${p.price != null ? '' : 'muted'}">${p.price != null ? brl(p.price * p.quantity) : '—'}</b></div>
       <div class="wide"><span>Validade</span><b id="f-vl" class="sm ${!p.expiry ? 'miss' : ''} ${{ vencido: 'red', 'vence-logo': 'amber' }[expiryLevel(p, now())] || ''}">${p.expiry === NO_EXPIRY ? 'ND · sem validade' : p.expiry ? `${fmtDay(p.expiry)} <small>· ${expiryText(p, now())}</small>` : 'Não informada'}</b>${(p.lots || []).length ? '' : `<a class="vl-edit" href="#editar/${p.id}">${p.expiry ? 'Alterar validade' : 'Informar validade'}</a>`}</div>
     </div>
@@ -1149,12 +1351,16 @@ async function viewForm(id) {
       <input id="id" type="number" inputmode="numeric" min="1" step="1" value="${p && Number(p.ideal) >= 1 ? p.ideal : ''}">
       <div class="hint">Opcional. A lista de compras sugere comprar até o ideal.</div>
       <div class="row">
-        <div><label for="pr">Preço unitário (R$)</label>
-          <input id="pr" type="text" inputmode="decimal" maxlength="12" placeholder="Ex.: 12,50" value="${p?.price != null ? esc(Number(p.price).toFixed(2).replace('.', ',')) : ''}"></div>
-        <div><label for="bc">Código de barras</label>
-          <div class="bc-row"><input id="bc" type="text" inputmode="numeric" maxlength="40" value="${esc(p?.barcode || pendingBarcode || '')}" placeholder="Opcional">
-          <button type="button" class="secondary icon-btn" id="bc-scan" aria-label="Ler código de barras com a câmera">${I.scan}</button></div></div>
+        <div><label for="cx">Caixa com</label>
+          <div class="sfx"><input id="cx" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Avulso" value="${boxOf(p) || ''}"><span>un</span></div></div>
+        <div><label for="pr" id="pr-l" data-un="Preço da unidade (R$)" data-cx="Preço da caixa (R$)">${boxOf(p) ? 'Preço da caixa (R$)' : 'Preço da unidade (R$)'}</label>
+          <input id="pr" type="text" inputmode="decimal" maxlength="12" placeholder="Ex.: 12,50" value="${p?.price != null ? esc(fmtMoney(Number(p.price) * (boxOf(p) || 1))) : ''}"></div>
       </div>
+      <div class="pr-base ${boxOf(p) ? '' : 'hidden'}" id="pr-base"><span class="muted">Preço informado</span>${unitSeg(boxOf(p) || 2, !!boxOf(p))}</div>
+      <div class="hint" id="pr-hint"></div>
+      <label for="bc">Código de barras</label>
+      <div class="bc-row"><input id="bc" type="text" inputmode="numeric" maxlength="40" value="${esc(p?.barcode || pendingBarcode || '')}" placeholder="Opcional">
+        <button type="button" class="secondary icon-btn" id="bc-scan" aria-label="Ler código de barras com a câmera">${I.scan}</button></div>
       ${isOwner() ? `<a class="small-link" href="#precos">${I.money}Atualizar preços de todos os produtos de uma vez</a>` : ''}
       <div class="hint">O preço mostra quanto dinheiro está no estoque e quanto se gasta por mês. O código de barras deixa a conferência mais rápida.</div>
       <label>Foto</label>
@@ -1183,7 +1389,35 @@ async function viewForm(id) {
       if (s && !$('#nm').value.trim()) { $('#nm').value = sentenceCase(s.name); toast('Nome sugerido pela base pública. Confira antes de salvar.'); }
     }
   };
-  if ($('#nd')) $('#nd').onchange = () => { $('#vl').disabled = $('#nd').checked; if ($('#nd').checked) $('#vl').value = ''; $('#vl').dispatchEvent(new Event('input')); };
+  // caixa (versão 0.9.7): "caixa com N" e o preço digitado por unidade ou por caixa; guarda sempre o preço da unidade
+  const cxIn = $('#cx'), prIn = $('#pr'), prL = $('#pr-l'), base = $('#pr-base');
+  let curBox = boxOf(p), isCx = () => false;
+  const priceHint = () => {
+    const v = parsePrice(prIn.value), h = $('#pr-hint');
+    if (!curBox) h.textContent = 'Caixa com: quantas unidades vêm em cada caixa. Deixe vazio se o produto é comprado avulso.';
+    else if (v == null) h.textContent = 'O estoque continua contado em unidades.';
+    else h.textContent = isCx() ? `Sai a R$ ${fmtMoney(v / curBox)} a unidade. O estoque continua contado em unidades.`
+      : `A caixa sai a R$ ${fmtMoney(v * curBox)}. O estoque continua contado em unidades.`;
+  };
+  const mountSeg = cx => {
+    base.innerHTML = `<span class="muted">Preço informado</span>${unitSeg(curBox || 2, cx)}`;
+    isCx = bindUnitForm(base, curBox || 2, { price: prIn, priceLabel: prL, onChange: priceHint });
+    prL.textContent = prL.dataset[cx ? 'cx' : 'un'];
+  };
+  mountSeg(!!curBox);
+  cxIn.oninput = () => {
+    cxIn.value = cxIn.value.replace(/\D/g, '').slice(0, 5);
+    const box = Number(cxIn.value) >= 2 ? Number(cxIn.value) : 0;
+    const wasCx = !!curBox && isCx();
+    if (!box && wasCx) { const v = parsePrice(prIn.value); if (v != null) prIn.value = fmtMoney(v / curBox); }
+    curBox = box;
+    base.classList.toggle('hidden', !box);
+    mountSeg(!!box && wasCx);
+    priceHint();
+  };
+  prIn.addEventListener('input', priceHint);
+  priceHint();
+  if ($('#nd')) $('#nd').onchange =() => { $('#vl').disabled = $('#nd').checked; if ($('#nd').checked) $('#vl').value = ''; $('#vl').dispatchEvent(new Event('input')); };
   $('#cam').onclick = () => $('#f-cam').click();
   $('#gal').onclick = () => $('#f-gal').click();
   const onFile = async e => {
@@ -1229,6 +1463,10 @@ async function viewForm(id) {
     if (!vl) return showErr('Informe a data de validade ou marque ND (sem validade).', 'vl');
     if (vl !== NO_EXPIRY && !/^\d{4}-\d{2}-\d{2}$/.test(vl)) return showErr('Data de validade inválida.', 'vl');
     if (prTxt && !(/^\d+(\.\d{1,2})?$/.test(prTxt))) return showErr('Preço inválido. Use só números, por exemplo 12,50.', 'pr');
+    const cxTxt = $('#cx').value.trim();
+    if (cxTxt && !(/^\d+$/.test(cxTxt) && Number(cxTxt) >= 2)) return showErr('Caixa com: informe quantas unidades vêm na caixa (2 ou mais) ou deixe vazio.', 'cx');
+    const perBox = cxTxt ? Number(cxTxt) : null;
+    const unitPrice = !prTxt ? null : perBox && isCx() ? Math.round(Number(prTxt) / perBox * 10000) / 10000 : Number(prTxt);
     const dupBc = bc && S.products.find(x => x.id !== p?.id && x.barcode === bc);
     if (dupBc) return showErr(`Esse código de barras já está no produto "${dupBc.name}".`, 'bc');
     $('#save').disabled = true;
@@ -1237,7 +1475,7 @@ async function viewForm(id) {
     const oldQty = p ? Number(rec.quantity) : null;
     const oldPrice = p ? (rec.price ?? null) : null;
     Object.assign(rec, { name, category: cat, supplier: sup, min: Number(mn), ideal: idl ? Number(idl) : null, expiry: vl,
-      price: prTxt ? Number(prTxt) : null, barcode: bc, updatedAt: ts, updatedBy: S.profile.name });
+      price: unitPrice, perBox, barcode: bc, updatedAt: ts, updatedBy: S.profile.name });
     const moves = [];
     if (p && Number(qt) !== oldQty) { moves.push(makeMove(rec, Number(qt), 'ajuste', { note: 'Editado no cadastro' })); Object.assign(rec, withQuantity(rec, Number(qt))); }
     else rec.quantity = Number(qt);
