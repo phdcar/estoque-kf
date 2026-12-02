@@ -92,14 +92,14 @@ const toRemoteProduct = p => ({
   fornecedor: p.supplier || null, categoria: p.category || null, validade: /^\d{4}-/.test(p.expiry || '') ? p.expiry : null, sem_validade: p.expiry === 'ND',
   criado_em: p.createdAt, criado_por: p.createdBy || null, atualizado_em: p.updatedAt,
   atualizado_por: p.updatedBy || null, excluido: !!p.deleted,
-  preco: p.price != null && p.price !== '' ? Number(p.price) : null, codigo_barras: p.barcode || null, lotes: (p.lots || []).map(l => ({ id: l.id, validade: l.expiry, qtd: Number(l.qty) })),
+  preco: p.price != null && p.price !== '' ? Number(p.price) : null, codigo_barras: p.barcode || null, unidades_caixa: Number(p.perBox) >= 2 ? Number(p.perBox) : null, lotes: (p.lots || []).map(l => ({ id: l.id, validade: l.expiry, qtd: Number(l.qty) })),
 });
 const fromRemoteProduct = r => ({
   id: r.id, name: r.nome, quantity: r.quantidade, min: r.minimo, ideal: r.ideal ?? null, photoKey: r.foto_chave || null,
   supplier: r.fornecedor || '', category: r.categoria || '', expiry: r.sem_validade ? 'ND' : (r.validade ? String(r.validade).slice(0, 10) : ''),
   createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
   updatedAt: new Date(r.atualizado_em).toISOString(), updatedBy: r.atualizado_por, deleted: r.excluido,
-  price: r.preco != null ? Number(r.preco) : null, barcode: r.codigo_barras || '', lots: Array.isArray(r.lotes) ? r.lotes.map(l => ({ id: l.id, expiry: String(l.validade).slice(0, 10), qty: Number(l.qtd) })) : [],
+  price: r.preco != null ? Number(r.preco) : null, barcode: r.codigo_barras || '', perBox: Number(r.unidades_caixa) >= 2 ? Number(r.unidades_caixa) : null, lots: Array.isArray(r.lotes) ? r.lotes.map(l => ({ id: l.id, expiry: String(l.validade).slice(0, 10), qty: Number(l.qtd) })) : [],
 });
 const toRemoteMove = m => ({
   id: m.id, produto_id: m.productId, produto: m.name, tipo: m.type, delta: m.delta, antes: m.before, depois: m.after,
@@ -111,11 +111,11 @@ const fromRemoteMove = r => ({
   at: new Date(r.feito_em).toISOString(),
 });
 const toRemoteOrder = o => ({
-  id: o.id, fornecedor: o.supplier, itens: (o.items || []).map(i => ({ id: i.id, nome: i.name, qtd: i.qty, preco: i.price ?? null, recebido: i.received ?? null })), status: o.status, criado_em: o.createdAt, criado_por: o.createdBy || null,
+  id: o.id, fornecedor: o.supplier, itens: (o.items || []).map(i => ({ id: i.id, nome: i.name, qtd: i.qty, preco: i.price ?? null, recebido: i.received ?? null, ...(i.box ? { caixa: i.box, caixas: i.boxes } : {}) })), status: o.status, criado_em: o.createdAt, criado_por: o.createdBy || null,
   recebido_em: o.receivedAt || null, recebido_por: o.receivedBy || null, atualizado_em: o.updatedAt,
 });
 const fromRemoteOrder = r => ({
-  id: r.id, supplier: r.fornecedor, items: (r.itens || []).map(i => ({ id: i.id, name: i.nome, qty: i.qtd, price: i.preco ?? null, received: i.recebido ?? undefined })), status: r.status, createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
+  id: r.id, supplier: r.fornecedor, items: (r.itens || []).map(i => ({ id: i.id, name: i.nome, qty: i.qtd, price: i.preco ?? null, received: i.recebido ?? undefined, ...(i.caixa ? { box: i.caixa, boxes: i.caixas } : {}) })), status: r.status, createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
   receivedAt: r.recebido_em ? new Date(r.recebido_em).toISOString() : null, receivedBy: r.recebido_por, updatedAt: new Date(r.atualizado_em).toISOString(),
 });
 const toRemoteCount = c => ({

@@ -983,8 +983,11 @@ li.prod > .ping, body.glass li.prod > .ping { position: absolute; top: 18px; rig
 
 /* pedido sugerido com quantidade ajustável (versão 0.9.7): − número + e, embaixo, a sugestão do app */
 .supplier .oi-row { align-items: center; gap: 14px; padding: 12px 0; }
-.oi-row .nm { flex: 1; min-width: 0; color: inherit; text-decoration: none; text-wrap: balance; }
+.oi-row .nm { flex: 1; min-width: 0; }
+.oi-row .nm > a { display: block; color: inherit; text-decoration: none; text-wrap: balance; }
 .oi-row .nm small { text-wrap: pretty; margin-top: 2px; }
+.uline { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.uline .eq { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .oq { gap: 2px; }
 .oq .ov { width: 60px; display: flex; flex-direction: column; align-items: center; margin: 0; font-weight: 400; cursor: text; }
 .oq .ov input.n, body.glass .oq .ov input.n {
@@ -996,3 +999,42 @@ li.prod > .ping, body.glass li.prod > .ping { position: absolute; top: 18px; rig
 .oq.chg .ov .of { color: var(--gold); }
 .oi-row.off .nm { opacity: .42; }
 .oi-row.off .oq .ov input.n { color: var(--muted); }
+
+/* un / cx de N (versão 0.9.7): seletor pequeno, no mesmo vidro dos controles segmentados */
+.useg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(243,239,231,.06); border: 1px solid rgba(243,239,231,.10); }
+.useg button { min-height: 26px; padding: 3px 10px; border: 0; border-radius: 7px; background: transparent; box-shadow: none;
+  font: inherit; font-size: 12px; font-weight: 500; letter-spacing: .1px; color: rgba(243,239,231,.62); white-space: nowrap; }
+.useg button.on { background: linear-gradient(160deg, rgba(240,222,176,.30), rgba(205,178,126,.16)); color: #fff; box-shadow: inset 0 0 0 1px rgba(205,178,126,.55); }
+.useg button:active { transform: scale(.96); }
+.pr-base { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px; font-size: 13px; }
+.sfx { position: relative; }
+.sfx input { padding-right: 38px; }
+.sfx span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted); pointer-events: none; }
+.facts small.bx { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* tela do pedido (versão 0.9.8): fornecedor, quantidade, valor pago e total */
+.sup-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sup-row h2 { min-width: 0; }
+.sup-pick { position: relative; flex: none; display: inline-flex; align-items: center; margin: 0; padding: 6px 14px; border-radius: 99px;
+  font-size: 13px; font-weight: 500; color: var(--gold-hi); border: 1px solid rgba(205,178,126,.4); background: rgba(205,178,126,.08); }
+.sup-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.pi { padding: 14px 0 16px; border-bottom: 1px dashed var(--line); }
+.pi:first-child { padding-top: 2px; }
+.pi:has(+ .o-total) { border-bottom: 0; }
+.pi-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pi-h b { font-weight: 500; font-size: 15.5px; text-wrap: balance; }
+.pi-h .lt { font-size: 14px; color: var(--gold-hi); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pi-r { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.pp { flex: 0 1 136px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; }
+.pp-l { font-size: 11.5px; font-weight: 400; color: var(--muted); text-align: right; white-space: nowrap; }
+.pp-f { position: relative; }
+.pp-f i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 13px; color: var(--muted); pointer-events: none; }
+.pp-f input.pv { min-height: 42px; padding: 8px 12px 8px 34px; text-align: right; font-size: 17px; font-variant-numeric: tabular-nums; }
+.pi .uline { justify-content: space-between; margin-top: 12px; }
+.o-total { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; padding-top: 14px;
+  border-top: 1px solid rgba(205,178,126,.3); }
+.o-total span { font-size: 14px; color: var(--muted); }
+.o-total b { font-family: var(--serif); font-size: 23px; font-weight: 500; color: #F6EFE2; font-variant-numeric: tabular-nums; }
+.o-total small { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--amber); }
+#rcv .row { align-items: flex-start; }
+.nd-note { min-height: 48px; display: flex; align-items: center; font-size: 14.5px; color: var(--muted); }

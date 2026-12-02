@@ -43,6 +43,7 @@ alter table public.produtos add column if not exists categoria  text;
 alter table public.produtos add column if not exists validade     date;
 alter table public.produtos add column if not exists sem_validade boolean not null default false;
 alter table public.produtos add column if not exists ideal        int check (ideal >= 0);   -- estoque ideal (compra sugerida)
+alter table public.produtos add column if not exists unidades_caixa int check (unidades_caixa >= 2);  -- vendido em caixa com N unidades (0.9.8)
 
 create table if not exists public.conferencias (
   id          uuid primary key,

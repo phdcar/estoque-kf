@@ -581,13 +581,22 @@ try {
     await nav(op, '#estoque'); await nav(op, '#painel');
     assert.equal(await op.inputValue('.supplier:has-text("Mercado Livre") .oi-row:has-text("Agulha 31G") input.n'), '12');
     await grp.locator('[data-order]').click();
-    await op.waitForSelector('.order-tag');
+    // Pedido feito abre o pedido para conferir quantidade e valor pago
+    await waitHash(op, '#pedido/');
+    await op.waitForSelector('#ped .pi');
     await synced(op);
     const o = fake.tables.pedidos.find(x => x.fornecedor === 'Mercado Livre');
     assert.equal(o.status, 'feito');
     assert.equal(o.itens[0].nome, 'Agulha 31G');
     assert.equal(o.itens[0].qtd, 12);
-    // depois do pedido feito, o ajuste muda o próprio pedido
+    // sem preço cadastrado: o total avisa o item sem valor (o valor pago é testado no passo da caixa)
+    assert.match((await op.textContent('#o-total')).replace(/\s+/g, ' '), /Total do pedido\s*—\s*1 item sem valor/);
+    // fornecedor: lista dos já cadastrados
+    assert.ok((await op.$$eval('#o-sup option', els => els.map(e => e.textContent))).length >= 3);
+    await op.waitForTimeout(400);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-tela.png') });
+    // depois do pedido feito, o ajuste no painel muda o próprio pedido
+    await nav(op, '#painel');
     await row.locator('[data-oq="-1"]').click(); await row.locator('[data-oq="-1"]').click();
     assert.equal(await row.locator('input.n').inputValue(), '10');
     await op.evaluate(() => window.__app.idle());
@@ -599,8 +608,10 @@ try {
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-ajustado.png') });
     await op.click('.order-tag');
     await waitHash(op, '#pedido/');
-    await op.waitForSelector('#rcv'); await op.waitForTimeout(900);
+    await op.waitForSelector('#ped'); await op.waitForTimeout(900);
     await shot(op, '17-pedido');
+    assert.equal(await op.locator('#rcv').isHidden(), true);
+    await op.click('#o-rcv-open');
     const agQ = prod('Agulha 31G').quantidade;
     const want = fake.tables.pedidos.find(x => x.id === o.id).itens[0].qtd;
     assert.equal(want, 10);
@@ -905,7 +916,7 @@ try {
       const ps = [mk('Flaconete de soro fisiológico estéril 10 ml', 'AA Cirúrgica', 5, 10, 50), mk('Kysse', 'Galderma', 3, 5, 10),
         mk('Refyne', 'Galderma', 4, 5, 10), mk('Dyspot', 'Galderma', 2, 5, 10)];
       for (const p of ps) await db.put('products', p);
-      localStorage.setItem('kf-pedido-qtd', JSON.stringify({ [ps[0].id]: 50, [ps[2].id]: 4, [ps[3].id]: 0 }));
+      localStorage.setItem('kf-pedido-qtd', JSON.stringify({ [ps[0].id]: { q: 50, cx: false }, [ps[2].id]: { q: 4, cx: false }, [ps[3].id]: { q: 0, cx: false } }));
       return ps.map(p => p.id);
     });
     await nav(op, '#estoque'); await nav(op, '#painel');
@@ -1071,6 +1082,96 @@ try {
     await nav(op, '#estoque');
     await op.waitForTimeout(600);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'estoque-categoria-produtos.png') });
+  });
+
+  await step('caixa: cadastro com preço da caixa, pedido em caixas, recebimento e entrada em caixas', async () => {
+    await op.setViewportSize({ width: 390, height: 844 });
+    // cadastro: caixa com 10, preço digitado da caixa (R$ 25,00) vira R$ 2,50 a unidade
+    await nav(op, '#novo');
+    await op.fill('#nm', 'Gaze estéril 7,5 x 7,5');
+    await op.fill('#ct', 'Insumos');
+    await op.fill('#fn', 'Casa da Gaze');
+    await op.fill('#qt', '3');
+    await op.fill('#mn', '5');
+    await op.fill('#id', '30');
+    await op.check('#nd');
+    assert.equal(await op.locator('#pr-base').isHidden(), true);
+    await op.fill('#cx', '10');
+    assert.equal(await op.locator('#pr-base').isVisible(), true);
+    await op.click('#pr-base button[data-u="cx"]');
+    assert.equal(await op.textContent('#pr-l'), 'Preço da caixa (R$)');
+    await op.fill('#pr', '25,00');
+    await op.dispatchEvent('#pr', 'input');
+    assert.match(await op.textContent('#pr-hint'), /R\$ 2,50 a unidade/);
+    await op.evaluate(() => scrollTo(0, document.querySelector('#cx').getBoundingClientRect().top + scrollY - 160));
+    await op.waitForTimeout(300);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-cadastro.png') });
+    await op.click('#save');
+    await waitHash(op, '#produto/');
+    await synced(op);
+    const gz = () => fake.tables.produtos.find(p => p.nome === 'Gaze estéril 7,5 x 7,5');
+    assert.equal(gz().unidades_caixa, 10);
+    assert.equal(Number(gz().preco), 2.5);
+    assert.match((await op.textContent('.facts')).replace(/\s+/g, ' '), /R\$ 2,50\s*Caixa com 10 · R\$ 25,00/);
+    // pedido sugerido: em caixas por padrão (precisa de 27 un = 3 cx), dá para trocar para unidades e voltar
+    await nav(op, '#painel');
+    const row = op.locator('#shop .oi-row', { hasText: 'Gaze estéril' });
+    assert.equal(await row.locator('input.n').inputValue(), '3');
+    assert.match(await row.locator('.uline').textContent(), /cx de 10\s*30 un/);
+    await row.locator('.useg button[data-u="un"]').click();
+    await op.evaluate(() => window.__app.idle());
+    assert.equal(await row.locator('input.n').inputValue(), '30');
+    assert.equal((await row.locator('.of').textContent()).trim(), 'sugerido 27');
+    await row.locator('.useg button[data-u="cx"]').click();
+    await row.locator('[data-oq="1"]').click();
+    await op.evaluate(() => window.__app.idle());
+    assert.equal(await row.locator('input.n').inputValue(), '4');
+    assert.equal((await row.locator('.of').textContent()).trim(), 'sugerido 3');
+    assert.match(await row.locator('.uline').textContent(), /40 un/);
+    const grp = op.locator('.supplier', { hasText: 'Casa da Gaze' });
+    assert.match(decodeURIComponent(await grp.locator('a', { hasText: 'WhatsApp' }).getAttribute('href')), /4 cx × Gaze estéril 7,5 x 7,5 \(caixa com 10\)/);
+    await op.evaluate(() => { const r = [...document.querySelectorAll('#shop .supplier')].find(s => /Casa da Gaze/.test(s.textContent)); scrollTo(0, r.getBoundingClientRect().top + scrollY - 120); });
+    await op.waitForTimeout(300);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-pedido.png') });
+    await grp.locator('[data-order]').click();
+    await waitHash(op, '#pedido/');
+    await op.waitForSelector('#ped .pi');
+    await synced(op);
+    const o = fake.tables.pedidos.find(x => x.fornecedor === 'Casa da Gaze');
+    assert.deepEqual([o.itens[0].qtd, o.itens[0].caixa, o.itens[0].caixas], [40, 10, 4]);
+    // tela do pedido: em caixas, valor pago da caixa já vem do cadastro (R$ 25,00); pagou R$ 26,00
+    assert.equal(await op.inputValue('#ped .pi input.n'), '4');
+    assert.equal(await op.inputValue('#ped .pi .pv'), '25,00');
+    assert.match(await op.textContent('#ped .pi .pp-l'), /a caixa/);
+    await op.fill('#ped .pi .pv', '26,00'); await op.press('#ped .pi .pv', 'Enter');
+    await op.evaluate(() => window.__app.idle());
+    assert.match((await op.textContent('#o-total')).replace(/\s+/g, ' '), /R\$\s*104,00/);
+    await op.waitForTimeout(300);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-pedido-tela.png') });
+    // recebimento: chegaram 3 caixas
+    await op.click('#o-rcv-open');
+    assert.match(await op.textContent('#rcv'), /pedido: 4 cx de 10 \(40 un\)/);
+    assert.equal(await op.inputValue('#rcv .r-q'), '4');
+    await op.fill('#rcv .r-q', '3');
+    await op.waitForTimeout(500);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'caixa-receber.png') });
+    await op.click('#rcv button[type=submit]');
+    await waitHash(op, '#painel');
+    await synced(op);
+    assert.equal(gz().quantidade, 33);
+    assert.equal(Number(gz().preco), 2.6);
+    // entrada avulsa em caixas
+    await nav(op, '#produto/' + gz().id);
+    assert.equal(await op.textContent('#in-ql'), 'Caixas que chegaram');
+    await op.fill('#in-q', '2');
+    await op.click('#in-f button[type=submit]');
+    await op.evaluate(() => window.__app.idle());
+    await synced(op);
+    assert.equal(gz().quantidade, 53);
+    // limpa: o produto de teste sai
+    await op.click('#del');
+    await waitHash(op, '#estoque');
+    await synced(op);
   });
 
   await step('dono tira o acesso do funcionário', async () => {
