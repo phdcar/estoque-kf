@@ -564,6 +564,33 @@ try {
     assert.ok(fake.tables.movimentos.some(x => x.tipo === 'perda' && x.produto === 'Álcool 70% 1L' && x.delta === -before));
   });
 
+  await step('alterar a validade de um lote depois do cadastro (versão 0.9.12)', async () => {
+    const al = prod('Álcool 70% 1L');
+    await nav(op, '#produto/' + al.id);
+    // "Alterar validade" no quadro de dados abre a edição do único lote
+    await op.click('#vl-lots');
+    await op.waitForSelector('ul.lots li.editing #le-d');
+    assert.equal(await op.inputValue('#le-d'), '2027-03-10');
+    await op.waitForTimeout(500);
+    await op.locator('#lotes').scrollIntoViewIfNeeded();
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'lote-alterar-validade.png') });
+    // cancelar volta a linha como estava, e o botão continua funcionando
+    await op.click('#le-x');
+    await op.waitForFunction(() => !document.querySelector('ul.lots li.editing'));
+    await op.click('[data-lot-edit]');
+    await op.fill('#le-d', '2027-04-15');
+    await op.click('.lot-edit button[type=submit]');
+    await op.waitForFunction(() => !document.querySelector('ul.lots li.editing') && /15\/04\/2027/.test(document.querySelector('ul.lots')?.textContent || ''));
+    assert.match(await op.textContent('#f-vl'), /15\/04\/2027/);
+    await synced(op);
+    const a = prod('Álcool 70% 1L');
+    assert.deepEqual(a.lotes.map(l => [l.validade, l.qtd]), [['2027-04-15', 10]]);
+    assert.equal(String(a.validade).slice(0, 10), '2027-04-15');
+    assert.equal(a.quantidade, 10);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'lote-validade-alterada.png') });
+    await op.locator('.facts').screenshot({ path: path.join(SHOTS, 'qa', 'lote-dados-validade.png') });
+  });
+
   await step('pedido de compra: pedido feito, recebido com validade entra no estoque', async () => {
     await nav(op, '#painel');
     const grp = op.locator('.supplier', { hasText: 'Mercado Livre' });

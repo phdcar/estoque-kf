@@ -79,6 +79,15 @@ export function addLot(p, lot) {
   return next;
 }
 
+// Corrige a validade de um lote. Se já existe outro lote com a nova data, os dois viram um só.
+// A validade do produto passa a ser a do lote que vence primeiro.
+export function setLotExpiry(p, lotId, expiry) {
+  const lot = (p.lots || []).find(l => l.id === lotId);
+  if (!lot || !/^\d{4}-\d{2}-\d{2}$/.test(expiry || '')) return p;
+  const rest = (p.lots || []).filter(l => l.id !== lotId).map(l => ({ ...l }));
+  return addLot({ ...p, lots: rest }, { ...lot, expiry });
+}
+
 // vencimentos por mês: lotes (com a quantidade de cada um) e produtos com uma validade só
 export function expiriesByMonth(products, now = new Date(), months = 6) {
   const start = localYmd(now).slice(0, 7);
