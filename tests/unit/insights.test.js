@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  consumption, forecastDays, suggestLevels, rateText, forecastText, consumeLots, withQuantity, addLot, lotsTotal,
+  consumption, forecastDays, suggestLevels, rateText, forecastText, consumeLots, withQuantity, addLot, setLotExpiry, lotsTotal,
   expiriesByMonth, stockValue, monthSummary, orderText, whatsappUrl, brl,
 } from '../../js/insights.js';
 
@@ -168,4 +168,22 @@ test('WhatsApp do fornecedor: número normalizado e link direto', () => {
   assert.equal(normPhone('123'), null);
   assert.equal(phoneText('5571999998888'), '(71) 99999-8888');
   assert.equal(whatsappTo('5571999998888', 'oi'), 'https://wa.me/5571999998888?text=oi');
+});
+
+test('alterar a validade de um lote (versão 0.9.12)', () => {
+  const p = { id: 'x', quantity: 14, expiry: '2027-01-01', lots: [{ id: 'a', expiry: '2027-01-01', qty: 4 }, { id: 'b', expiry: '2027-05-01', qty: 10 }] };
+  // data corrigida para depois do outro lote: a validade do produto passa a ser a do lote b
+  const r = setLotExpiry(p, 'a', '2027-08-01');
+  assert.deepEqual(r.lots.map(l => [l.id, l.expiry, l.qty]), [['b', '2027-05-01', 10], ['a', '2027-08-01', 4]]);
+  assert.equal(r.expiry, '2027-05-01');
+  assert.equal(r.quantity, 14);
+  // não altera o produto original
+  assert.equal(p.lots[0].expiry, '2027-01-01');
+  // mesma data de outro lote: viram um lote só, sem perder quantidade
+  const m = setLotExpiry(p, 'b', '2027-01-01');
+  assert.deepEqual(m.lots.map(l => [l.expiry, l.qty]), [['2027-01-01', 14]]);
+  assert.equal(p.lots[0].qty, 4);
+  // data inválida ou lote inexistente: nada muda
+  assert.equal(setLotExpiry(p, 'a', ''), p);
+  assert.equal(setLotExpiry(p, 'z', '2027-02-02'), p);
 });

@@ -1079,3 +1079,11 @@ a.late-banner b { display: block; }
 .offers .of-p b { font-size: 16px; font-weight: 500; color: var(--green); font-variant-numeric: tabular-nums; }
 .offers .of-r { grid-column: 1 / -1; font-size: 13px; color: var(--gold-hi); line-height: 1.35; }
 .offers .of-ft { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--hair); font-size: 12px; color: var(--muted); }
+
+/* v0.9.12: alterar a validade de um lote */
+button.link-btn.vl-edit { display: block; padding: 0; margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--gold-ink); }
+ul.lots li small .lot-ed { display: inline; font-size: inherit; font-weight: 500; color: var(--gold-ink); padding: 10px 6px; margin: -10px -6px; }
+ul.lots li.editing { display: block; padding: 16px 0 18px; }
+.lot-edit label { margin-top: 0; }
+.lot-edit .btns { display: flex; gap: 10px; margin-top: 14px; }
+.lot-edit .btns .small-btn { flex: 1; min-height: 44px; }

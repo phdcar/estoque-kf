@@ -7,13 +7,13 @@ import { I } from './icons.js';
 import * as cloud from './cloud.js';
 import { startAmbient, skyState, PERIOD_NAME, tapURI } from './ambient.js';
 import { consumption, forecastDays, suggestLevels, rateText, forecastText, withQuantity, addLot, lotsTotal, sortedLots,
-  expiriesByMonth, stockValue, monthSummary, monthKey, brl, orderText, whatsappUrl, priceHistory, priceTrend, priceBySupplier, pctText, countPlan, leadTimes, effectiveLead, lateDays, normPhone, phoneText, whatsappTo, DEFAULT_LEAD } from './insights.js';
+  expiriesByMonth, stockValue, monthSummary, monthKey, brl, orderText, whatsappUrl, priceHistory, priceTrend, priceBySupplier, pctText, countPlan, leadTimes, effectiveLead, lateDays, normPhone, phoneText, whatsappTo, DEFAULT_LEAD, setLotExpiry } from './insights.js';
 import { scanBarcode } from './scanner.js';
 import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.11';
+export const APP_VERSION = '0.9.12';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -1038,12 +1038,12 @@ function productExtras(p) {
     <div class="card price-hist">${priceDetails(p)}${isOwner() ? `<a class="small-link" href="#precos">${I.money}Atualizar preços de todos os produtos</a>` : ''}</div>
     ${nd ? '' : `
     <h3>Lotes e validade</h3>
-    <div class="card">
+    <div class="card" id="lotes">
       ${lots.length ? `<ul class="lots">${lots.map((l, i) => {
         const days = Math.round((Date.parse(l.expiry + 'T12:00:00') - now().getTime()) / 864e5);
         const tone = days < 0 ? 'red' : days <= EXPIRY_SOON ? 'amber' : '';
         return `<li class="${tone}"><div><b>${fmtDay(l.expiry)}</b>${i === 0 ? ' <span class="pill gold">Usar primeiro</span>' : ''}
-          <small>${days < 0 ? `Venceu há ${-days} ${-days === 1 ? 'dia' : 'dias'}` : days === 0 ? 'Vence hoje' : `Vence em ${days} ${days === 1 ? 'dia' : 'dias'}`}</small></div>
+          <small>${days < 0 ? `Venceu há ${-days} ${-days === 1 ? 'dia' : 'dias'}` : days === 0 ? 'Vence hoje' : `Vence em ${days} ${days === 1 ? 'dia' : 'dias'}`} · <button type="button" class="link-btn lot-ed" data-lot-edit="${l.id}">Alterar</button></small></div>
           <span class="q">${l.qty} un</span>${days < 0 ? `<button type="button" class="danger small-btn" data-discard="${l.id}">Descartar</button>` : ''}</li>`; }).join('')}</ul>`
         : `<p class="muted small" style="margin-top:0">Nenhum lote separado. ${p.expiry ? `Validade única: ${fmtDay(p.expiry)}.` : ''}</p>`}
       ${loose > 0 ? `<p class="small muted">${plural(loose, 'unidade', 'unidades')} sem lote informado.</p>
@@ -1065,6 +1065,35 @@ function productExtras(p) {
       <b class="${m.delta < 0 ? 'neg' : 'pos'}">${m.delta > 0 ? '+' : ''}${m.delta}</b></div>`).join('')}</div>` : ''}`;
 }
 
+// corrige a validade de um lote direto na lista (ex.: data digitada errada na entrada)
+function editLot(p, lotId, li) {
+  if (!li || li.classList.contains('editing')) return;
+  const lot = (p.lots || []).find(l => l.id === lotId);
+  if (!lot) return;
+  const back = li.innerHTML, cls = li.className;
+  li.className = 'editing';
+  li.innerHTML = `<form class="lot-edit" novalidate>
+      <label for="le-d">Nova Validade</label>
+      <input type="date" id="le-d" value="${esc(lot.expiry)}">
+      <div class="btns"><button type="button" class="secondary small-btn" id="le-x">Cancelar</button><button type="submit" class="small-btn">Salvar</button></div>
+    </form>`;
+  const inp = $('#le-d', li);
+  $('#le-x', li).onclick = () => { li.className = cls; li.innerHTML = back; };
+  $('form', li).onsubmit = async e => {
+    e.preventDefault();
+    const d = inp.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return toast('Informe a nova validade.');
+    if (d === lot.expiry) return $('#le-x', li).click();
+    const cur = await db.get('products', p.id);
+    if (!(cur.lots || []).some(l => l.id === lotId)) { toast('Este lote mudou. Confira de novo.'); return render(); }
+    const merged = (cur.lots || []).some(l => l.id !== lotId && l.expiry === d);
+    await db.put('products', touch(setLotExpiry(cur, lotId, d)));
+    cloud.syncSoon();
+    toast(merged ? `Validade alterada para ${fmtDay(d)} e juntada ao lote com a mesma data.` : `Validade alterada para ${fmtDay(d)}.`);
+    render();
+  };
+}
+
 const parsePrice = t => { const v = String(t || '').trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); return /^\d+(\.\d{1,2})?$/.test(v) ? Number(v) : null; };
 
 function bindProductExtras(p) {
@@ -1075,7 +1104,7 @@ function bindProductExtras(p) {
     await db.put('products', touch({ ...cur, min: sug.min, ideal: sug.ideal }));
     cloud.syncSoon(); toast(`Alerta ${sug.min} e ideal ${sug.ideal} salvos.`); render();
   };
-  $$('[data-discard]').forEach(b => b.onclick = async () => {
+  const discard = async b => {
     const cur = await db.get('products', p.id);
     const lot = (cur.lots || []).find(l => l.id === b.dataset.discard);
     if (!lot || !confirm(`Descartar ${lot.qty} un vencidas em ${fmtDay(lot.expiry)}? Isso entra como perda no relatório.`)) return;
@@ -1084,7 +1113,22 @@ function bindProductExtras(p) {
     const lots = (cur.lots || []).filter(l => l.id !== lot.id);
     const next = touch({ ...cur, quantity: after, lots, expiry: lots.length ? sortedLots({ lots })[0].expiry : (after ? '' : cur.expiry) });
     await db.saveMoves([next], [m]); cloud.syncSoon(); toast('Lote descartado.'); render();
-  });
+  };
+  // um só ouvinte no cartão de lotes: continua valendo quando a linha volta da edição
+  const lotCard = $('#lotes');
+  if (lotCard) lotCard.onclick = e => {
+    const ed = e.target.closest('[data-lot-edit]'), ds = e.target.closest('[data-discard]');
+    if (ed) editLot(p, ed.dataset.lotEdit, ed.closest('li'));
+    else if (ds) discard(ds);
+  };
+  const vlLots = $('#vl-lots');
+  if (vlLots) vlLots.onclick = () => {
+    const card = $('#lotes');
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const btns = $$('[data-lot-edit]', card);
+    if (btns.length === 1) editLot(p, btns[0].dataset.lotEdit, btns[0].closest('li'));
+  };
   const lf = $('#lot-f');
   if (lf) lf.onsubmit = async e => {
     e.preventDefault();
@@ -1376,7 +1420,7 @@ async function viewProduct(id) {
       <div><span>Categoria</span><b class="${p.category ? 'sm' : 'miss'}">${p.category ? esc(p.category) : 'Não informada'}</b></div>
       <div><span>Preço unitário</span><b class="sm ${p.price != null ? '' : 'muted'}">${p.price != null ? brl(p.price) : 'Não informado'}</b>${boxOf(p) ? `<small class="bx">Caixa com ${boxOf(p)}${p.price != null ? ` · ${brl(p.price * boxOf(p))}` : ''}</small>` : ''}${trendHtml(p)}</div>
       <div><span>Valor em estoque</span><b class="sm ${p.price != null ? '' : 'muted'}">${p.price != null ? brl(p.price * p.quantity) : '—'}</b></div>
-      <div class="wide"><span>Validade</span><b id="f-vl" class="sm ${!p.expiry ? 'miss' : ''} ${{ vencido: 'red', 'vence-logo': 'amber' }[expiryLevel(p, now())] || ''}">${p.expiry === NO_EXPIRY ? 'ND · sem validade' : p.expiry ? `${fmtDay(p.expiry)} <small>· ${expiryText(p, now())}</small>` : 'Não informada'}</b>${(p.lots || []).length ? '' : `<a class="vl-edit" href="#editar/${p.id}">${p.expiry ? 'Alterar validade' : 'Informar validade'}</a>`}</div>
+      <div class="wide"><span>Validade</span><b id="f-vl" class="sm ${!p.expiry ? 'miss' : ''} ${{ vencido: 'red', 'vence-logo': 'amber' }[expiryLevel(p, now())] || ''}">${p.expiry === NO_EXPIRY ? 'ND · sem validade' : p.expiry ? `${fmtDay(p.expiry)}${expiryLevel(p, now()) === 'ok' ? '' : ` <small>· ${expiryText(p, now())}</small>`}` : 'Não informada'}</b>${(p.lots || []).length ? `<button type="button" class="link-btn vl-edit" id="vl-lots">Alterar validade</button>` : `<a class="vl-edit" href="#editar/${p.id}">${p.expiry ? 'Alterar validade' : 'Informar validade'}</a>`}</div>
     </div>
     ${productExtras(p)}
     <p class="small muted">Atualizado em ${fmtDateTime(p.updatedAt)}${p.updatedBy ? ' por ' + esc(p.updatedBy) : ''}.</p>
@@ -1431,7 +1475,7 @@ async function viewForm(id) {
       </div>
       <div class="hint">Abaixo do alerta, o produto fica vermelho, entra no radar e você recebe o e-mail.</div>
       ${p && (p.lots || []).length ? `<label>Data de validade</label>
-      <div class="lot-note">${I.calendar}<span>Controlada pelos lotes: vence primeiro em <b>${fmtDay(sortedLots(p)[0]?.expiry || p.expiry)}</b>. Veja e altere os lotes na página do produto.</span></div>` : `
+      <div class="lot-note">${I.calendar}<span>Controlada pelos lotes: vence primeiro em <b>${fmtDay(sortedLots(p)[0]?.expiry || p.expiry)}</b>. Para alterar, toque em <a href="#produto/${p.id}">Alterar</a> no lote, na página do produto.</span></div>` : `
       <label for="vl">Data de validade ${req}</label>
       <div class="row vrow">
         <input id="vl" type="date" value="${p?.expiry && p.expiry !== NO_EXPIRY ? esc(p.expiry) : ''}" ${p?.expiry === NO_EXPIRY ? 'disabled' : ''}>
