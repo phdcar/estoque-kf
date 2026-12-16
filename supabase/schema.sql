@@ -194,6 +194,12 @@ grant execute on function public.kf_remover_membro(uuid) to authenticated;
 grant execute on function public.kf_e_membro() to authenticated;
 grant execute on function public.kf_e_dono() to authenticated;
 
+-- versão 0.9.14: hora do servidor (o app compara com a hora do celular)
+create or replace function public.kf_agora() returns timestamptz
+language sql stable as $$ select clock_timestamp() $$;
+revoke all on function public.kf_agora() from public, anon;
+grant execute on function public.kf_agora() to authenticated;
+
 -- ---------- permissões (RLS) ----------
 alter table public.membros      enable row level security;
 alter table public.config       enable row level security;
