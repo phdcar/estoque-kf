@@ -6,14 +6,14 @@ import { illustrationFor, SKETCH_FILTER } from './illustrations.js';
 import { I } from './icons.js';
 import * as cloud from './cloud.js';
 import { startAmbient, skyState, PERIOD_NAME, tapURI } from './ambient.js';
-import { consumption, forecastDays, suggestLevels, rateText, forecastText, withQuantity, addLot, lotsTotal, sortedLots,
+import { consumption, forecastDays, suggestLevels, rateText, forecastText, withQuantity, countedProduct, addLot, lotsTotal, sortedLots,
   expiriesByMonth, stockValue, monthSummary, monthKey, brl, orderText, whatsappUrl, priceHistory, priceTrend, priceBySupplier, pctText, countPlan, leadTimes, effectiveLead, lateDays, normPhone, phoneText, whatsappTo, DEFAULT_LEAD, setLotExpiry } from './insights.js';
 import { scanBarcode } from './scanner.js';
 import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.12';
+export const APP_VERSION = '0.9.13';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -1909,8 +1909,7 @@ async function viewCount(forceStart) {
       items.push({ productId: p.id, name: p.name, before: p.quantity, counted: values[p.id],
         ...(ph ? { foto: true, ...(ph.validade ? { validade: ph.validade } : {}), ...(ph.lote ? { lote: ph.lote } : {}) } : {}) });
       if (values[p.id] !== Number(p.quantity)) moves.push(makeMove(p, values[p.id], 'conferencia'));
-      const next = { ...withQuantity(p, values[p.id]), updatedAt: at, updatedBy: S.profile.name, _dirty: true };
-      if (ph?.updateExpiry && /^\d{4}-\d{2}-\d{2}$/.test(ph.validade || '')) next.expiry = ph.validade;
+      const next = { ...countedProduct(p, values[p.id], ph?.updateExpiry ? ph.validade : ''), updatedAt: at, updatedBy: S.profile.name, _dirty: true };
       updated.push(next);
     }
     const offline = !navigator.onLine;

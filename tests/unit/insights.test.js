@@ -2,22 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   consumption, forecastDays, suggestLevels, rateText, forecastText, consumeLots, withQuantity, addLot, setLotExpiry, lotsTotal,
-  expiriesByMonth, stockValue, monthSummary, orderText, whatsappUrl, brl,
+  expiriesByMonth, stockValue, monthSummary, orderText, whatsappUrl, brl, countedProduct,
 } from '../../js/insights.js';
 
 const now = new Date('2026-11-26T12:00:00');
 const mv = (daysAgo, type, delta, extra = {}) => ({ id: Math.random() + '', productId: 'a', name: 'Seringa', type, delta,
   at: new Date(now.getTime() - daysAgo * 864e5).toISOString(), ...extra });
 
-test('consumo: saídas, conferência e ajustes contam; entrada e perda não', () => {
+test('consumo: saídas e conferência contam; entrada, perda e correção de cadastro não', () => {
   const ms = [mv(20, 'entrada', 50), mv(14, 'saida', -10), mv(7, 'conferencia', -5), mv(3, 'ajuste', 1), mv(2, 'perda', -4)];
   const c = consumption(ms, 'a', now);
-  assert.equal(c.used, 14);
+  assert.equal(c.used, 15);
   assert.equal(c.days, 20);
-  assert.ok(Math.abs(c.perDay - 0.7) < 1e-9);
+  assert.ok(Math.abs(c.perDay - 0.75) < 1e-9);
   assert.equal(c.enough, true);
-  assert.equal(forecastDays({ quantity: 7 }, c), 10);
-  assert.deepEqual(suggestLevels(c), { min: 5, ideal: 21 });
+  assert.equal(forecastDays({ quantity: 7 }, c), 9);
+  assert.deepEqual(suggestLevels(c), { min: 6, ideal: 23 });
+});
+
+test('correção de cadastro (ajuste) para menos não vira consumo', () => {
+  const ms = [mv(20, 'entrada', 20), mv(5, 'ajuste', -5)];
+  const c = consumption(ms, 'a', now);
+  assert.equal(c.used, 0);
+  assert.equal(c.enough, false);
 });
 
 test('consumo: pouco histórico não prevê; janela de 30 dias', () => {
@@ -57,6 +64,28 @@ test('lotes: sai primeiro o que vence primeiro', () => {
   const s = addLot(p, { id: 'c', expiry: '2027-01-01', qty: 3 });
   assert.deepEqual(s.lots.map(l => [l.expiry, l.qty]), [['2027-01-01', 7], ['2027-05-01', 10]]);
   assert.equal(addLot({ id: 'y', quantity: 0, expiry: '' }, { id: 'd', expiry: '2026-12-20', qty: 5 }).expiry, '2026-12-20');
+});
+
+test('saída consome primeiro o lote que vence antes; a parte sem lote sai depois', () => {
+  // 10 unidades: 3 num lote que vence logo, 7 sem lote
+  const p = { id: 'x', quantity: 10, expiry: '2027-03-01', lots: [{ id: 'A', expiry: '2026-12-20', qty: 3 }] };
+  let q = withQuantity(p, 8); // saíram 2: o lote A fica com 1
+  assert.deepEqual(q.lots.map(l => [l.id, l.qty]), [['A', 1]]);
+  assert.equal(q.expiry, '2026-12-20');
+  q = withQuantity(q, 2); // saíram mais 6: o lote A acaba e as 2 que sobram não têm lote
+  assert.deepEqual(q.lots, []);
+  assert.equal(q.quantity, 2);
+  assert.equal(q.expiry, '');
+});
+
+test('conferência com foto: a validade lida só entra em produto sem lote, e não é desfeita na saída seguinte', () => {
+  const comLote = { id: 'x', quantity: 10, expiry: '2026-12-20', lots: [{ id: 'A', expiry: '2026-12-20', qty: 4 }, { id: 'B', expiry: '2027-06-01', qty: 6 }] };
+  const c = countedProduct(comLote, 9, '2027-09-01');
+  assert.equal(c.expiry, '2026-12-20'); // lotes mandam
+  assert.equal(withQuantity(c, 8).expiry, '2026-12-20');
+  const semLote = { id: 'y', quantity: 5, expiry: '2026-12-01', lots: [] };
+  assert.equal(countedProduct(semLote, 5, '2027-03-15').expiry, '2027-03-15');
+  assert.equal(countedProduct(semLote, 5, '').expiry, '2026-12-01');
 });
 
 test('vencimentos por mês (lotes e validade única)', () => {
