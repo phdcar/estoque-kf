@@ -91,14 +91,14 @@ export async function removeMember(userId) {
 // Nomes de produto, categoria e fornecedor chegam sempre no padrão do app (titulo.js),
 // mesmo que outro celular com versão antiga tenha salvo de outro jeito.
 const toRemoteProduct = p => ({
-  id: p.id, nome: p.name, quantidade: p.quantity, minimo: p.min, ideal: Number(p.ideal) >= 1 ? Number(p.ideal) : null, foto_chave: p.photoKey || null,
+  id: p.id, nome: p.name, quantidade: p.quantity, quantidade_base: Number.isInteger(p.syncedQty) ? p.syncedQty : null, minimo: p.min, ideal: Number(p.ideal) >= 1 ? Number(p.ideal) : null, foto_chave: p.photoKey || null,
   fornecedor: p.supplier || null, categoria: p.category || null, validade: /^\d{4}-/.test(p.expiry || '') ? p.expiry : null, sem_validade: p.expiry === 'ND',
   criado_em: p.createdAt, criado_por: p.createdBy || null, atualizado_em: p.updatedAt,
   atualizado_por: p.updatedBy || null, excluido: !!p.deleted,
   preco: p.price != null && p.price !== '' ? Number(p.price) : null, codigo_barras: p.barcode || null, unidades_caixa: Number(p.perBox) >= 2 ? Number(p.perBox) : null, lotes: (p.lots || []).map(l => ({ id: l.id, validade: l.expiry, qtd: Number(l.qty) })),
 });
 const fromRemoteProduct = r => ({
-  id: r.id, name: tc(r.nome), quantity: r.quantidade, min: r.minimo, ideal: r.ideal ?? null, photoKey: r.foto_chave || null,
+  id: r.id, name: tc(r.nome), quantity: r.quantidade, syncedQty: r.quantidade, min: r.minimo, ideal: r.ideal ?? null, photoKey: r.foto_chave || null,
   supplier: tc(r.fornecedor || ''), category: tc(r.categoria || ''), expiry: r.sem_validade ? 'ND' : (r.validade ? String(r.validade).slice(0, 10) : ''),
   createdAt: new Date(r.criado_em).toISOString(), createdBy: r.criado_por,
   updatedAt: new Date(r.atualizado_em).toISOString(), updatedBy: r.atualizado_por, deleted: r.excluido,
@@ -345,7 +345,11 @@ async function pullProducts() {
     const local = await db.get('products', r.id);
     if (local && (local._dirty || local._photoDirty) && Date.parse(local.updatedAt) > Date.parse(remote.updatedAt)) continue;
     if (local && local.updatedAt === remote.updatedAt && local.name === remote.name && local.quantity === remote.quantity &&
-        local.min === remote.min && local.photoKey === remote.photoKey && !!local.deleted === !!remote.deleted) continue;
+        local.min === remote.min && local.photoKey === remote.photoKey && !!local.deleted === !!remote.deleted) {
+      // igual ao servidor: só guarda a quantidade que o servidor tem (base da próxima baixa)
+      if (local.syncedQty !== remote.syncedQty) await db.put('products', { ...local, syncedQty: remote.syncedQty });
+      continue;
+    }
     await db.put('products', remote);
     if (remote.deleted) await db.del('photos', r.id);
     changed = true;

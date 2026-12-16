@@ -397,10 +397,11 @@ try {
     assert.equal(fake.tables.produtos.find(p => p.nome === 'Gaze Estéril').quantidade, 17);
   });
 
-  await step('conflito: dois celulares mudam o mesmo produto, vale a alteração mais recente', async () => {
+  // versão 0.9.13: as duas mudanças somam (base 9 → +1 offline no funcionário, −1 no dono = 9); antes, valia só a última
+  await step('conflito: dois celulares mudam o mesmo produto, as duas mudanças somam', async () => {
     await ctx.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await page.locator('li.prod', { hasText: 'Luva' }).locator('[data-act=inc]').click(); // 09:05 → 10
+    await page.locator('li.prod', { hasText: 'Luva' }).locator('[data-act=inc]').click(); // 09:05 → 10 (offline)
     await setTime(op, '2026-12-01T09:10:00-03:00');
     await nav(op, '#estoque');
     await op.locator('li.prod', { hasText: 'Luva' }).locator('[data-act=dec]').click();   // 09:10 → 8
@@ -409,8 +410,8 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await synced(page);
     await nav(page, '#estoque');
-    assert.equal(fake.tables.produtos.find(p => p.nome === 'Luva de Procedimento M').quantidade, 8);
-    assert.equal(await page.locator('li.prod', { hasText: 'Luva' }).locator('.n').textContent(), '8');
+    assert.equal(fake.tables.produtos.find(p => p.nome === 'Luva de Procedimento M').quantidade, 9);
+    assert.equal(await page.locator('li.prod', { hasText: 'Luva' }).locator('.n').textContent(), '9');
   });
 
   await step('produto excluído some nos dois celulares', async () => {

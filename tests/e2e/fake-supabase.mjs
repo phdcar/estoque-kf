@@ -5,6 +5,20 @@ import { randomUUID } from 'node:crypto';
 
 export const FAKE_URL = 'https://fake-supabase.test';
 
+// espelha kf_produto_sincroniza (supabase/schema.sql, versão 0.9.13): hora do celular limitada à hora do servidor,
+// baixas somadas sobre a base do celular, e alteração mais antiga só soma a quantidade
+function mergeProduto(cur, inc, stamp) {
+  if (Date.parse(inc.atualizado_em) > Date.now() + 120000) inc = { ...inc, atualizado_em: new Date().toISOString() };
+  const comBase = inc.quantidade_base != null;
+  const final = comBase ? Math.max(0, cur.quantidade + (inc.quantidade - inc.quantidade_base)) : inc.quantidade;
+  if (Date.parse(inc.atualizado_em) < Date.parse(cur.atualizado_em)) {
+    if (comBase) cur.quantidade = final;
+    cur.servidor_em = stamp;
+    return;
+  }
+  Object.assign(cur, inc, { quantidade: final, servidor_em: stamp });
+}
+
 export class FakeSupabase {
   constructor() {
     this.users = new Map();   // email -> { id, email, password, meta }
@@ -190,7 +204,8 @@ export class FakeSupabase {
           if (!cur) { rows.push({ ...inc, servidor_em: this.stamp() }); continue; }
           if (prefer.includes('ignore-duplicates')) continue;
           if (!prefer.includes('merge-duplicates')) return json(409, { code: '23505', message: 'duplicate key' });
-          if (['produtos', 'pedidos', 'fornecedores'].includes(table) && inc.atualizado_em < cur.atualizado_em) continue; // a mais recente vence
+          if (table === 'produtos') { mergeProduto(cur, inc, this.stamp()); continue; }
+          if (['pedidos', 'fornecedores'].includes(table) && inc.atualizado_em < cur.atualizado_em) continue; // a mais recente vence
           Object.assign(cur, inc, { servidor_em: this.stamp() });
         }
         return json(201);

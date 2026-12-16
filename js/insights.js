@@ -6,8 +6,8 @@ const localYmd = d => { const p = n => String(n).padStart(2, '0'); return `${d.g
 export const monthKey = iso => localYmd(new Date(iso)).slice(0, 7);
 
 // ---------- consumo ----------
-// Consumo = o que saiu pelo botão −, o que sumiu na conferência e ajustes para menos (perda por vencimento não conta).
-export const CONSUME_TYPES = ['saida', 'conferencia', 'ajuste'];
+// Consumo = o que saiu pelo botão − e o que sumiu na conferência. Perda por vencimento e correção no cadastro não contam.
+export const CONSUME_TYPES = ['saida', 'conferencia'];
 export const MIN_HISTORY_DAYS = 7;   // menos que isso, ainda não dá para prever
 export const WINDOW_DAYS = 30;
 
@@ -59,14 +59,28 @@ export function consumeLots(lots, n) {
   return out.filter(l => l.qty > 0);
 }
 
-// Ajusta os lotes depois de mudar a quantidade: se os lotes somam mais que o estoque, tira dos que vencem primeiro.
+// Ajusta os lotes depois de mudar a quantidade ("o que vence primeiro sai primeiro").
+// Quando a quantidade cai, a diferença sai primeiro dos lotes que vencem antes; o que sobra fica na parte sem lote.
+// Quando a quantidade sobe, os lotes não mudam. Se os lotes ainda somarem mais que o estoque, o excesso sai dos que vencem primeiro.
 // A validade do produto passa a ser a do lote que vence primeiro.
 export function withQuantity(p, qty) {
   const next = { ...p, quantity: qty };
   if (!(p.lots || []).length) return next;
-  const extra = lotsTotal(p) - qty;
-  next.lots = extra > 0 ? consumeLots(p.lots, extra) : sortedLots(p);
-  if (next.lots.length) next.expiry = next.lots[0].expiry;
+  const drop = Math.max(0, (Number(p.quantity) || 0) - Number(qty));
+  let lots = consumeLots(p.lots, drop);
+  const over = lotsTotal({ lots }) - Number(qty);
+  if (over > 0) lots = consumeLots(lots, over);
+  next.lots = lots;
+  // sem lote e com estoque, a validade da parte que sobra é desconhecida: o cadastro pede de novo
+  next.expiry = next.lots.length ? next.lots[0].expiry : (qty > 0 ? '' : p.expiry);
+  return next;
+}
+
+// Produto depois da conferência: a quantidade contada e, se a foto trouxe validade e ela foi marcada, a validade.
+// Produto com lotes mantém as datas dos lotes (a foto não diz de qual lote é a contagem), então a validade da foto não entra.
+export function countedProduct(p, counted, photoExpiry) {
+  const next = withQuantity(p, counted);
+  if (photoExpiry && /^\d{4}-\d{2}-\d{2}$/.test(photoExpiry) && !(p.lots || []).length) next.expiry = photoExpiry;
   return next;
 }
 
