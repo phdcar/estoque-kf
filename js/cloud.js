@@ -8,7 +8,9 @@ import { titleCase as tc } from './titulo.js';
 
 let client = null;
 const listeners = new Set();
-export const state = { status: 'idle', pending: 0, lastOk: null, error: null, sentOffline: 0 };
+export const state = { status: 'idle', pending: 0, lastOk: null, error: null, sentOffline: 0,
+  // hora do celular (versão 0.9.14): diferença para o servidor e se passa da tolerância
+  clockOffsetMs: 0, clockWrong: false, clockCheckedAt: 0, clockToleranceMs: CONFIG.clockToleranceMs ?? 5 * 60e3 };
 
 function emit(changed = false) { listeners.forEach(fn => fn({ ...state }, changed)); }
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -178,6 +180,7 @@ async function syncOnce() {
     const { data: me, error: meErr } = await sb().from('membros').select('user_id').eq('user_id', session.user.id).maybeSingle();
     if (meErr) throw meErr;
     if (!me) { state.status = 'removed'; return false; }
+    if (Date.now() - state.clockCheckedAt > 5 * 60e3) await checkClock();
     // 2) envia (o servidor ignora alteração de produto mais antiga que a dele)
     await pushConfig();
     await pushProducts();
@@ -204,6 +207,20 @@ async function syncOnce() {
   }
   state.pending = await countPending();
   return changed;
+}
+
+// compara a hora do celular com a do servidor (kf_agora). Se não existir a função (banco sem a 0.9.14), não avisa.
+export async function checkClock() {
+  const t0 = Date.now();
+  try {
+    const { data, error } = await sb().rpc('kf_agora');
+    const t1 = Date.now();
+    state.clockCheckedAt = t1;
+    if (error || !data) return;
+    state.clockOffsetMs = Date.parse(String(data).replace(/(\.\d{3})\d+/, '$1')) - (t0 + t1) / 2;
+    const wrong = Math.abs(state.clockOffsetMs) > state.clockToleranceMs;
+    if (wrong !== state.clockWrong) { state.clockWrong = wrong; emit(true); }
+  } catch (e) { console.warn('relógio', e); }
 }
 
 async function pushConfig() {

@@ -126,6 +126,8 @@ export class FakeSupabase {
       const itens = [];
       const c = byName('Campo Cirúrgico'), f = byName('Fio de Sutura');
       if (c) itens.push({ produto_id: c.id, quantidade: 12, validade: '2027-08-31', lote: 'L2611', certeza: 'alta', obs: '' });
+      const alc = byName('Álcool');
+      if (this.fotoAlcool && alc) itens.push({ produto_id: alc.id, quantidade: 10, validade: '2027-09-30', lote: null, certeza: 'alta', obs: '' });
       if (f) itens.push({ produto_id: f.id, quantidade: 7, validade: '2027-03', lote: null, certeza: 'media', obs: '2 caixas atrás, contei pela lateral' });
       return json(200, { itens, outros: ['Luvas de procedimento'] });
     }
@@ -138,6 +140,7 @@ export class FakeSupabase {
       const b = body() || {};
       const err = m => json(400, { code: 'P0001', message: m, details: null, hint: null });
       if (!uid) return err('Faça login primeiro');
+      if (fn === 'kf_agora') return json(200, new Date().toISOString());
       if (fn === 'kf_entrar') {
         const m = this.member(uid);
         if (m) return json(200, m);

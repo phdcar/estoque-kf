@@ -36,14 +36,15 @@ const fake = new FakeSupabase();
 async function device(label) {
   const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
   await fake.attach(ctx);
-  await ctx.addInitScript(url => { window.__KF_CONFIG = { url, key: 'chave-anon-de-teste', realtime: false, pollSeconds: 3 }; }, FAKE_URL);
+  // o relógio é conferido só no passo próprio (hora de teste muda o relógio do celular); por isso a tolerância começa infinita
+  await ctx.addInitScript(url => { window.__KF_CONFIG = { url, key: 'chave-anon-de-teste', realtime: false, pollSeconds: 3, clockToleranceMs: Infinity }; }, FAKE_URL);
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`[${label}] ${e.message}`));
   page.on('console', m => {
     // falhas de rede esperadas quando o teste desliga a internet
     if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|Failed to load resource|ERR_CONNECTION_REFUSED/.test(m.text())) errors.push(`[${label}] console: ${m.text()}`);
   });
-  page.on('dialog', d => d.accept(page.__dialogAnswer ?? undefined));
+  page.on('dialog', d => { (page.__dialogs ||= []).push(d.message()); if (page.__dialogCancel) d.dismiss(); else d.accept(page.__dialogAnswer ?? undefined); });
   return { ctx, page };
 }
 // navega e espera a tela terminar de desenhar (a renderização é assíncrona)
@@ -1054,6 +1055,56 @@ try {
     const conf = fake.tables.conferencias[fake.tables.conferencias.length - 1];
     const it = conf.itens.find(i => i.name === 'Campo Cirúrgico');
     assert.equal(it.lote, 'L2611'); assert.equal(it.foto, true);
+  });
+
+  await step('contagem por foto com lote: validade que não bate com nenhum lote pergunta qual está certa e corrige o lote', async () => {
+    fake.fotoAlcool = true;
+    op.__dialogs = [];
+    await nav(op, '#conferencia');
+    if (await op.$('#extra')) await op.click('#extra');
+    await op.waitForSelector('#c-photo');
+    await op.setInputFiles('#c-album-in', path.join(FIX, 'produto-grande.jpg'));
+    await op.waitForSelector('.photo-sheet .ps-list li');
+    const li = op.locator('.photo-sheet .ps-list li', { hasText: 'Álcool 70% 1L' });
+    // Álcool tem lote de 15/04/2027; a foto leu 30/09/2027. A pessoa marca "Atualizar validade" e confere
+    await li.locator('.ps-upd').check();
+    await op.click('#ps-ok');
+    await op.waitForSelector('.photo-sheet', { state: 'detached' });
+    // a contagem de Álcool é 10 (a foto leu 10); o resto da lista recebe 3
+    await op.locator('#clist li', { hasText: 'Álcool 70% 1L' }).locator('input').fill('10');
+    for (const inp of await op.locator('#clist input').all()) if (!(await inp.inputValue())) await inp.fill('3');
+    await op.click('#finish');
+    await waitHash(op, '#estoque');
+    // o app perguntou qual validade está certa, com as duas datas
+    assert.equal(op.__dialogs.length, 1);
+    assert.match(op.__dialogs[0], /Álcool 70% 1L/); assert.match(op.__dialogs[0], /30\/09\/2027/); assert.match(op.__dialogs[0], /15\/04\/2027/);
+    await synced(op);
+    const al = prod('Álcool 70% 1L');
+    // o passo anterior deixou Álcool com 3 no lote; agora a contagem é 10: o lote de 3 recebe a validade da foto e as 7 que sobram não têm lote
+    assert.equal(al.quantidade, 10);
+    assert.deepEqual(al.lotes.map(l => [l.validade, l.qtd]), [['2027-09-30', 3]]);
+    assert.equal(String(al.validade).slice(0, 10), '2027-09-30');
+    fake.fotoAlcool = false;
+  });
+
+  await step('hora do celular errada: aviso no painel até corrigir o relógio', async () => {
+    const certo = new Date().toISOString();
+    await setTime(op, '2026-12-01T09:00:00-03:00');
+    // o celular confere a hora ao sincronizar (a cada 5 min); aqui forçamos a conferência com a tolerância de produção
+    await op.evaluate(() => { const st = window.__app.cloud.state; st.clockToleranceMs = 5 * 60e3; st.clockCheckedAt = 0; });
+    await synced(op);
+    await nav(op, '#painel');
+    await op.getByText('A hora deste celular está errada.').waitFor();
+    await op.setViewportSize({ width: 390, height: 844 });
+    await op.waitForTimeout(400);
+    await op.screenshot({ path: path.join(SHOTS, 'qa', 'relogio-errado-390.png') });
+    await op.setViewportSize(devices['Pixel 7'].viewport);
+    // corrige o relógio: o aviso some
+    await setTime(op, certo);
+    await op.evaluate(() => { const st = window.__app.cloud.state; st.clockToleranceMs = 5 * 60e3; st.clockCheckedAt = 0; });
+    await synced(op);
+    await nav(op, '#painel');
+    await op.getByText('A hora deste celular está errada.').waitFor({ state: 'detached' });
   });
 
   await step('sem internet: a conferência fica salva no celular e é enviada quando a internet volta', async () => {

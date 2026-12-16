@@ -76,12 +76,23 @@ export function withQuantity(p, qty) {
   return next;
 }
 
-// Produto depois da conferência: a quantidade contada e, se a foto trouxe validade e ela foi marcada, a validade.
-// Produto com lotes mantém as datas dos lotes (a foto não diz de qual lote é a contagem), então a validade da foto não entra.
-export function countedProduct(p, counted, photoExpiry) {
-  const next = withQuantity(p, counted);
-  if (photoExpiry && /^\d{4}-\d{2}-\d{2}$/.test(photoExpiry) && !(p.lots || []).length) next.expiry = photoExpiry;
-  return next;
+// A validade lida na foto (ou no lote) não bate com nenhum lote do produto: o app pergunta qual está certa.
+export const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+export function photoExpiryConflict(p, photoExpiry) {
+  if (!isDate(photoExpiry) || !(p.lots || []).length) return false;
+  return !p.lots.some(l => l.expiry === photoExpiry);
+}
+
+// Produto depois da conferência: a quantidade contada e, se a foto trouxe validade, a validade.
+// Produto sem lote: a validade da foto vira a validade do produto.
+// Produto com lotes: só mexe nas datas se a pessoa confirmou (corrigirLote); então corrige o lote que vence primeiro.
+export function countedProduct(p, counted, photoExpiry, { corrigirLote = false } = {}) {
+  if (!isDate(photoExpiry)) return withQuantity(p, counted);
+  if (!(p.lots || []).length) return { ...withQuantity(p, counted), expiry: photoExpiry };
+  if (!corrigirLote || !photoExpiryConflict(p, photoExpiry)) return withQuantity(p, counted);
+  const first = sortedLots(p)[0];
+  if (!first) return withQuantity(p, counted);
+  return withQuantity(setLotExpiry(p, first.id, photoExpiry), counted);
 }
 
 export function addLot(p, lot) {

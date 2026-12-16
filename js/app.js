@@ -6,14 +6,14 @@ import { illustrationFor, SKETCH_FILTER } from './illustrations.js';
 import { I } from './icons.js';
 import * as cloud from './cloud.js';
 import { startAmbient, skyState, PERIOD_NAME, tapURI } from './ambient.js';
-import { consumption, forecastDays, suggestLevels, rateText, forecastText, withQuantity, countedProduct, addLot, lotsTotal, sortedLots,
+import { consumption, forecastDays, suggestLevels, rateText, forecastText, withQuantity, countedProduct, photoExpiryConflict, addLot, lotsTotal, sortedLots,
   expiriesByMonth, stockValue, monthSummary, monthKey, brl, orderText, whatsappUrl, priceHistory, priceTrend, priceBySupplier, pctText, countPlan, leadTimes, effectiveLead, lateDays, normPhone, phoneText, whatsappTo, DEFAULT_LEAD, setLotExpiry } from './insights.js';
 import { scanBarcode } from './scanner.js';
 import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.13';
+export const APP_VERSION = '0.9.14';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -465,6 +465,14 @@ function viewSetup(mode = 'entrar', info = '') {
 }
 
 // ---------- peças comuns ----------
+// hora do celular errada (versão 0.9.14): as alterações ficam com a hora errada; o app pede para corrigir o relógio
+function clockBanner() {
+  const st = cloud.state;
+  if (!st.clockWrong) return '';
+  const mins = Math.round(Math.abs(st.clockOffsetMs) / 60000);
+  const quanto = mins < 120 ? plural(mins, 'minuto', 'minutos') : mins < 2880 ? plural(Math.round(mins / 60), 'hora', 'horas') : plural(Math.round(mins / 1440), 'dia', 'dias');
+  return `<div class="banner red">${I.clock}<span><b>A hora deste celular está errada.</b> Ela está ${quanto} ${st.clockOffsetMs > 0 ? 'atrasada' : 'adiantada'}. Ative a data e a hora automáticas nos ajustes do celular, para as alterações ficarem com a hora certa.</span></div>`;
+}
 function countBanner() {
   const st = status();
   const daysTxt = ds => ds.map(d => `${weekday(d)}, ${fmtDay(d)}`).join('; ');
@@ -656,7 +664,7 @@ async function viewDashboard() {
       <div class="d">${todayCap}</div>
       <div class="orn" aria-hidden="true"><i></i><b></b><i></i></div>
     </div>
-    ${countBanner()}
+    ${clockBanner()}${countBanner()}
     ${lateBanner()}
     ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
     ${pushCard()}
@@ -950,7 +958,7 @@ async function viewList(filter = 'todos') {
   const items = base.filter(p => matchFilter(p, filter)).sort(filter === 'validade' ? (a, b) => daysToExpiry(a, now()) - daysToExpiry(b, now()) : (a, b) => (isLow(b) - isLow(a)) || byName(a, b));
   const count = f => base.filter(p => matchFilter(p, f)).length;
   main().innerHTML = `
-    ${countBanner()}
+    ${clockBanner()}${countBanner()}
     ${low.length ? `<div class="banner red" id="low-banner">${I.alert}<span>${low.length} ${low.length === 1 ? 'produto abaixo' : 'produtos abaixo'} do mínimo: ${low.map(p => esc(p.name)).join(', ')}</span></div>` : ''}
     <div class="eyebrow">Estoque</div>
     <div class="title-row"><h2>Produtos <span class="muted" style="font-family:var(--sans);font-size:16px">(${category ? `${base.length} de ${S.products.length}` : S.products.length})</span></h2>
@@ -1897,6 +1905,14 @@ async function viewCount(forceStart) {
       if (!/^\d+$/.test(v)) { $('#cerr').textContent = 'Falta contar algum produto.'; $('#cerr').classList.remove('hidden'); return; }
       values[li.dataset.id] = Number(v);
     }
+    // contagem por foto: validade lida que não existe em nenhum lote. O app pergunta qual está certa (versão 0.9.14)
+    const corrigir = new Set();
+    for (const p of (await db.all('products')).filter(x => !x.deleted && x.id in values)) {
+      const ph = photoInfo[p.id], primeiro = sortedLots(p)[0];
+      if (!ph?.updateExpiry || !primeiro || !photoExpiryConflict(p, ph.validade)) continue;
+      const certa = confirm(`${p.name}: a foto leu a validade ${fmtDay(ph.validade)}, e nenhum lote tem essa data.\n\nOK: usar ${fmtDay(ph.validade)} no lote que vence primeiro (hoje ${fmtDay(primeiro.expiry)}).\nCancelar: manter ${fmtDay(primeiro.expiry)}.`);
+      if (certa) corrigir.add(p.id);
+    }
     $('#finish').disabled = true;
     const at = new Date().toISOString();
     const fresh = (await db.all('products')).filter(p => !p.deleted);
@@ -1909,7 +1925,7 @@ async function viewCount(forceStart) {
       items.push({ productId: p.id, name: p.name, before: p.quantity, counted: values[p.id],
         ...(ph ? { foto: true, ...(ph.validade ? { validade: ph.validade } : {}), ...(ph.lote ? { lote: ph.lote } : {}) } : {}) });
       if (values[p.id] !== Number(p.quantity)) moves.push(makeMove(p, values[p.id], 'conferencia'));
-      const next = { ...countedProduct(p, values[p.id], ph?.updateExpiry ? ph.validade : ''), updatedAt: at, updatedBy: S.profile.name, _dirty: true };
+      const next = { ...countedProduct(p, values[p.id], ph?.updateExpiry ? ph.validade : '', { corrigirLote: corrigir.has(p.id) }), updatedAt: at, updatedBy: S.profile.name, _dirty: true };
       updated.push(next);
     }
     const offline = !navigator.onLine;
@@ -1947,7 +1963,7 @@ async function viewHistory() {
   const cFeitas = mrows.filter(r => r.state === 'feita').length, cJust = mrows.filter(r => r.state === 'justificada').length, cNao = mrows.filter(r => r.state === 'nao-feita').length;
   const mOrders = S.orders.filter(o => monthKey(o.createdAt) === month && o.status !== 'cancelado');
   main().innerHTML = `
-    ${countBanner()}
+    ${clockBanner()}${countBanner()}
     <div class="eyebrow">Relatórios</div>
     <h2>Resumo do mês</h2>
     <div class="month-nav"><button type="button" class="secondary icon-btn" id="m-prev" aria-label="Mês anterior">‹</button>

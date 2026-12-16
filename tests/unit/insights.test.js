@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   consumption, forecastDays, suggestLevels, rateText, forecastText, consumeLots, withQuantity, addLot, setLotExpiry, lotsTotal,
-  expiriesByMonth, stockValue, monthSummary, orderText, whatsappUrl, brl, countedProduct,
+  expiriesByMonth, stockValue, monthSummary, orderText, whatsappUrl, brl, countedProduct, photoExpiryConflict,
 } from '../../js/insights.js';
 
 const now = new Date('2026-11-26T12:00:00');
@@ -86,6 +86,31 @@ test('conferência com foto: a validade lida só entra em produto sem lote, e n�
   const semLote = { id: 'y', quantity: 5, expiry: '2026-12-01', lots: [] };
   assert.equal(countedProduct(semLote, 5, '2027-03-15').expiry, '2027-03-15');
   assert.equal(countedProduct(semLote, 5, '').expiry, '2026-12-01');
+});
+
+test('contagem com foto: validade que não bate com nenhum lote pede confirmação; se confirmada, corrige o lote que vence primeiro', () => {
+  const p = { id: 'x', quantity: 10, expiry: '2026-12-20', lots: [{ id: 'A', expiry: '2026-12-20', qty: 4 }, { id: 'B', expiry: '2027-06-01', qty: 6 }] };
+  assert.equal(photoExpiryConflict(p, '2027-09-01'), true);
+  assert.equal(photoExpiryConflict(p, '2027-06-01'), false); // já existe lote com essa data
+  assert.equal(photoExpiryConflict(p, ''), false);
+  // sem confirmação: lotes mantidos
+  assert.equal(countedProduct(p, 9, '2027-09-01').lots.map(l => l.expiry).join(), '2026-12-20,2027-06-01');
+  // confirmada: o lote A (que vence primeiro) passa a 01/09/2027; depois sai 1 unidade (a contagem é 9)
+  const ok = countedProduct(p, 9, '2027-09-01', { corrigirLote: true });
+  assert.deepEqual(ok.lots.map(l => [l.expiry, l.qty]), [['2027-06-01', 5], ['2027-09-01', 4]]); // saiu 1 do lote que vence antes
+  assert.equal(ok.expiry, '2027-06-01');
+  assert.equal(ok.quantity, 9);
+  // data que já existe em outro lote: os lotes se juntam, nada se perde
+  const junta = countedProduct(p, 10, '2027-06-01', { corrigirLote: true });
+  assert.equal(lotsTotal(junta), 10);
+  // produto sem lote: a foto vira a validade direto
+  assert.equal(countedProduct({ id: 'y', quantity: 5, expiry: '2026-12-01', lots: [] }, 5, '2027-03-15').expiry, '2027-03-15');
+});
+
+test('conferência com foto e lotes: a correção do lote não some na saída seguinte', () => {
+  const p = { id: 'x', quantity: 10, expiry: '2026-12-20', lots: [{ id: 'A', expiry: '2026-12-20', qty: 4 }, { id: 'B', expiry: '2027-06-01', qty: 6 }] };
+  const c = countedProduct(p, 9, '2027-09-01', { corrigirLote: true });
+  assert.equal(withQuantity(c, 8).expiry, '2027-06-01');
 });
 
 test('vencimentos por mês (lotes e validade única)', () => {

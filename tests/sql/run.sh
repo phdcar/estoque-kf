@@ -40,10 +40,14 @@ OUT4=$($P -d t -t -A -f "$DIR/v09_test.sql" 2>&1) || { echo "$OUT4"; exit 1; }
 $P -d t -f "$DIR/../../supabase/migracao-0.9.13.sql" >/dev/null
 $P -d t -f "$DIR/../../supabase/migracao-0.9.13.sql" >/dev/null   # rodar 2x não pode dar erro
 OUT5=$($P -d t -t -A -f "$DIR/v0913_test.sql" 2>&1) || { echo "$OUT5"; exit 1; }
+$P -d t -f "$DIR/../../supabase/migracao-0.9.14.sql" >/dev/null
+$P -d t -f "$DIR/../../supabase/migracao-0.9.14.sql" >/dev/null   # rodar 2x não pode dar erro
+OUT6=$($P -d t -t -A -f "$DIR/v0914_test.sql" 2>&1) || { echo "$OUT6"; exit 1; }
 OUT2="$OUT2
 $OUT3
 $OUT4
-$OUT5"
+$OUT5
+$OUT6"
 OUT="$OUT
 $OUT2"
 if echo "$OUT" | grep -qx f; then echo "$OUT"; echo "FALHOU: alguma verificação deu falso"; exit 1; fi
