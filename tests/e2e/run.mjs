@@ -736,7 +736,8 @@ try {
     assert.match(t, /Perdas \(vencidos\)\s*R\$\s*\d/);
     assert.match(t, /Gasto por fornecedor/);
     // espera a transição de entrada (fade-up) terminar, senão a captura sai com o cabeçalho ainda apagado
-    await op.waitForTimeout(1200);
+    // o aviso de teste ("Código ligado…") some sozinho em poucos segundos; espera antes da captura
+    await op.waitForTimeout(4500);
     await op.screenshot({ path: path.join(SHOTS, '18-relatorios.png'), fullPage: true });
     // tocar de novo na aba atual volta ao topo
     await op.evaluate(() => window.scrollTo(0, 900));

@@ -1282,8 +1282,8 @@ html[data-visual="relevo"] .st.ok { color: var(--green); } html[data-visual="rel
 
 /* progresso e níveis: trilho afundado, preenchimento em coral */
 /* barras de nível e progresso (Relevo): um só trilho afundado e um só acabamento para o preenchimento; só a cor muda */
-html[data-visual="relevo"] { --track: #161A18; --fill-relief: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.28); }
-html[data-visual="relevo"][data-tema="claro"] { --track: #CCD6D0; }
+html[data-visual="relevo"] { --fill-neutro: linear-gradient(100deg, #6B7C75, #56675F); --track: #161A18; --fill-relief: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.28); }
+html[data-visual="relevo"][data-tema="claro"] { --track: #CCD6D0; --fill-neutro: linear-gradient(100deg, #9AAAA3, #7F918A); }
 html[data-visual="relevo"] .progress { background: var(--track); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
 html[data-visual="relevo"] .progress > div { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; box-shadow: var(--fill-relief); }
 html[data-visual="relevo"] .bar { background: var(--track); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
@@ -1312,13 +1312,14 @@ html[data-visual="relevo"] .foot { color: var(--label3); }
 html[data-visual="relevo"] table.hist td, html[data-visual="relevo"] table.hist th { border-color: var(--line); }
 html[data-visual="relevo"] table.hist th { color: var(--label2); }
 /* Relatórios (Relevo): cada linha é uma peça saltada; a barra é um trilho afundado com preenchimento azul em relevo (dado neutro, sem coral) */
-html[data-visual="relevo"] .bars { background: transparent; box-shadow: none; border: 0; padding: 0; }
-html[data-visual="relevo"] .bars .br { background: var(--bg); box-shadow: var(--ups); border-radius: 20px; padding: 14px 16px 12px; }
-html[data-visual="relevo"] .bars .br + .br { margin-top: 12px; }
+html[data-visual="relevo"] .bars { background: var(--bg); box-shadow: var(--ups); border: 0; border-radius: 20px; padding: 6px 18px; }
+html[data-visual="relevo"] .bars .br { background: transparent; box-shadow: none; border-radius: 0; padding: 14px 0; border-top: 1px solid var(--line); }
+html[data-visual="relevo"] .bars .br:first-child { border-top: 0; }
+html[data-visual="relevo"] table.hist.days { border-collapse: separate; border-spacing: 0; background: var(--bg); box-shadow: var(--ups); border-radius: 20px; padding: 6px 18px; }
 html[data-visual="relevo"] .bars .t { color: var(--text); }
 html[data-visual="relevo"] .bars .t b { color: var(--text); font-weight: 600; }
 html[data-visual="relevo"] .bars .b { height: 10px; background: var(--track); box-shadow: var(--dns); border-radius: 5px; margin: 10px 0 8px; }
-html[data-visual="relevo"] .bars .b i { background: linear-gradient(100deg, #A9D3F5, #7FB4E3); border-radius: 5px; box-shadow: var(--fill-relief); }
+html[data-visual="relevo"] .bars .b i { background: var(--fill-neutro); border-radius: 5px; box-shadow: var(--fill-relief); }
 html[data-visual="relevo"] .bars small { color: var(--label2); }
 html[data-visual="relevo"] .orders { background: transparent; box-shadow: none; border: 0; padding: 0; }
 html[data-visual="relevo"] .orders .it { background: var(--bg); box-shadow: var(--ups); border-radius: 20px; padding: 14px 16px; margin-bottom: 12px; border: 0; color: var(--text); }
