@@ -1267,7 +1267,8 @@ html[data-visual="relevo"] .toggle button:active { transform: scale(.94); box-sh
 
 /* etiquetas de estado: afundadas, cor só no texto */
 html[data-visual="relevo"] .banner { background: var(--bg); box-shadow: var(--dns); border: 0; border-radius: 16px; }
-html[data-visual="relevo"] .banner.red { color: var(--red); background: var(--bg); border: 0; }
+html[data-visual="relevo"] .banner.red { color: var(--text); background: var(--bg); border: 0; }
+html[data-visual="relevo"] .banner.red svg { color: var(--red); }
 html[data-visual="relevo"] .banner.amber { color: var(--amber); border: 0; }
 html[data-visual="relevo"] .banner.green { color: var(--green); border: 0; }
 html[data-visual="relevo"] .banner.lock { background: var(--bg); color: var(--text); border: 0; box-shadow: var(--dns); }
@@ -1281,10 +1282,11 @@ html[data-visual="relevo"] .st.ok { color: var(--green); } html[data-visual="rel
 
 /* progresso e níveis: trilho afundado, preenchimento em coral */
 /* barras de nível e progresso (Relevo): um só trilho afundado e um só acabamento para o preenchimento; só a cor muda */
-html[data-visual="relevo"] { --fill-relief: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.28); }
-html[data-visual="relevo"] .progress { background: var(--bg); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
+html[data-visual="relevo"] { --track: #161A18; --fill-relief: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.28); }
+html[data-visual="relevo"][data-tema="claro"] { --track: #CCD6D0; }
+html[data-visual="relevo"] .progress { background: var(--track); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
 html[data-visual="relevo"] .progress > div { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; box-shadow: var(--fill-relief); }
-html[data-visual="relevo"] .bar { background: var(--bg); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
+html[data-visual="relevo"] .bar { background: var(--track); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
 html[data-visual="relevo"] .bar i { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; box-shadow: var(--fill-relief); }
 html[data-visual="relevo"] .bar.red i { background: var(--red); }
 html[data-visual="relevo"] .bar.amber i { background: var(--amber); }
@@ -1315,7 +1317,7 @@ html[data-visual="relevo"] .bars .br { background: var(--bg); box-shadow: var(--
 html[data-visual="relevo"] .bars .br + .br { margin-top: 12px; }
 html[data-visual="relevo"] .bars .t { color: var(--text); }
 html[data-visual="relevo"] .bars .t b { color: var(--text); font-weight: 600; }
-html[data-visual="relevo"] .bars .b { height: 10px; background: var(--bg); box-shadow: var(--dns); border-radius: 5px; margin: 10px 0 8px; }
+html[data-visual="relevo"] .bars .b { height: 10px; background: var(--track); box-shadow: var(--dns); border-radius: 5px; margin: 10px 0 8px; }
 html[data-visual="relevo"] .bars .b i { background: linear-gradient(100deg, #A9D3F5, #7FB4E3); border-radius: 5px; box-shadow: var(--fill-relief); }
 html[data-visual="relevo"] .bars small { color: var(--label2); }
 html[data-visual="relevo"] .orders { background: transparent; box-shadow: none; border: 0; padding: 0; }
