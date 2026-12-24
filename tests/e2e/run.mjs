@@ -38,6 +38,17 @@ async function device(label) {
   await fake.attach(ctx);
   // o relógio é conferido só no passo próprio (hora de teste muda o relógio do celular); por isso a tolerância começa infinita
   await ctx.addInitScript(url => { window.__KF_CONFIG = { url, key: 'chave-anon-de-teste', realtime: false, pollSeconds: 3, clockToleranceMs: Infinity }; }, FAKE_URL);
+  // KF_VISUAL=relevo roda toda a bateria com o visual Relevo ligado (padrão: Atual)
+  if (process.env.KF_VISUAL) await ctx.addInitScript(v => { try { localStorage.setItem('kf-visual', v); } catch { /* ignore */ } }, process.env.KF_VISUAL);
+  // no Relevo a confirmação é "segurar para confirmar": o teste segura o botão sozinho e guarda o aviso em __askLog
+  if (process.env.KF_VISUAL) await ctx.addInitScript(() => {
+    window.__askLog = [];
+    new MutationObserver(() => document.querySelectorAll('.hold-yes:not([data-seen])').forEach(b => {
+      b.dataset.seen = '1';
+      window.__askLog.push(b.closest('.hold-box').querySelector('p').textContent);
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    })).observe(document, { subtree: true, childList: true });
+  });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`[${label}] ${e.message}`));
   page.on('console', m => {
@@ -229,7 +240,8 @@ try {
     assert.deepEqual(low, ['Álcool 70% 1L']);
     assert.match(await page.textContent('#low-banner'), /1 produto abaixo do mínimo: Álcool 70% 1L/);
     const bg = await page.$eval('li.prod.low', el => getComputedStyle(el).borderColor);
-    assert.equal(bg, 'rgb(224, 121, 111)');
+    // no visual Relevo o destaque é o texto e a sombra afundada, não a borda
+    if (!process.env.KF_VISUAL) assert.equal(bg, 'rgb(224, 121, 111)');
     // vermelho vem primeiro na lista
     assert.equal(await page.$eval('#plist li', el => el.textContent.includes('Álcool')), true);
     await page.waitForFunction(() => [...document.querySelectorAll('img.thumb')].every(i => i.naturalWidth > 0));

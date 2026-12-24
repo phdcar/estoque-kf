@@ -1087,3 +1087,191 @@ ul.lots li.editing { display: block; padding: 16px 0 18px; }
 .lot-edit label { margin-top: 0; }
 .lot-edit .btns { display: flex; gap: 10px; margin-top: 14px; }
 .lot-edit .btns .small-btn { flex: 1; min-height: 44px; }
+
+/* =====================================================================
+   Visual Relevo (neumórfico, opcional em Ajustes). Só vale com data-visual="relevo" no html.
+   Fundo, cartões e botões têm a mesma cor; só a sombra dupla separa.
+   ===================================================================== */
+html[data-visual="relevo"] {
+  --bg: #1A1E1C; --cell: #1A1E1C; --cell2: #262C29;
+  --card: #1A1E1C; --card-solid: #1A1E1C; --nuit: #1A1E1C; --nuit-2: #1A1E1C;
+  --text: #EEF3F0; --ivory: #EEF3F0; --label: #EEF3F0; --label2: #B4BFB9; --label3: #9DAAA3;
+  --muted: #B4BFB9; --mute: #B4BFB9; --taupe: #9DAAA3;
+  --line: rgba(200,220,210,.12); --hair: rgba(200,220,210,.12); --sep: rgba(200,220,210,.12);
+  --fill: rgba(190,212,201,.12); --fill2: rgba(190,212,201,.22);
+  --gold: #FF9A78; --gold-ink: #FF9A78; --gold-hi: #FFB294; --gold-soft: rgba(255,154,120,.12); --accent: #FF9A78;
+  --coral: #F2704A; --coralhi: #FFA685; --sobre: #141817;
+  --green: #8FD0B3; --orange: #F0B27A; --amber: #F0B27A; --red: #FF8A80; --rose: #FF8A80;
+  --red-bg: rgba(255,138,128,.12); --red-line: rgba(255,138,128,.5);
+  --amber-bg: rgba(240,178,122,.12); --amber-line: rgba(240,178,122,.4);
+  --green-bg: rgba(143,208,179,.12); --green-line: rgba(143,208,179,.35);
+  --lz: rgba(255,255,255,.055); --sm: rgba(0,0,0,.6);
+  --up: -7px -7px 16px var(--lz), 8px 10px 20px var(--sm);
+  --ups: -4px -4px 9px var(--lz), 4px 5px 11px var(--sm);
+  --dn: inset 5px 6px 12px rgba(0,0,0,.55), inset -4px -4px 9px rgba(255,255,255,.045);
+  --dns: inset 3px 3px 7px rgba(0,0,0,.55), inset -2px -2px 5px rgba(255,255,255,.05);
+  --radius: 24px;
+  --sans: -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, Arial, sans-serif;
+  --serif: var(--sans);
+  --shadow: var(--up);
+  color-scheme: dark;
+}
+html[data-visual="relevo"], html[data-visual="relevo"] body { background: var(--bg); color: var(--text); font: 400 17px/1.35 var(--sans); letter-spacing: -.022em; }
+html[data-visual="relevo"] #bg { display: none; }
+html[data-visual="relevo"] .orn { display: none; }
+html[data-visual="relevo"] #ver { color: var(--label3); opacity: .8; }
+
+/* cabeçalho e barra inferior: pílulas flutuantes */
+html[data-visual="relevo"] header.top { background: var(--bg); color: var(--text); box-shadow: var(--up); border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding-bottom: 14px; }
+html[data-visual="relevo"] header.top::after { display: none; }
+html[data-visual="relevo"] .brand .n { font-family: var(--sans); font-weight: 700; font-size: 19px; letter-spacing: -.03em; color: var(--text); }
+html[data-visual="relevo"] .brand .s { color: var(--label3); letter-spacing: .02em; }
+html[data-visual="relevo"] header.top .who { color: var(--text); }
+html[data-visual="relevo"] .logo { background: var(--accent); filter: none; }
+html[data-visual="relevo"] nav.tabs { left: 12px; right: 12px; bottom: calc(10px + var(--safe-b)); border-radius: 32px; height: 62px; align-items: stretch;
+  background: var(--bg); box-shadow: var(--up); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; overflow: visible; }
+html[data-visual="relevo"] nav.tabs a { color: var(--label2); z-index: 0; justify-content: center; padding: 8px 2px; }
+html[data-visual="relevo"] nav.tabs a.on { color: var(--accent); }
+html[data-visual="relevo"] nav.tabs a.on svg { color: var(--accent); filter: none; }
+html[data-visual="relevo"] nav.tabs a::before { content: ''; position: absolute; top: 7px; bottom: 7px; left: 6px; right: 6px; height: auto; z-index: -1;
+  border-radius: 26px; background: var(--bg); box-shadow: var(--dn); }
+html[data-visual="relevo"] nav.tabs a:not(.on)::before { display: none; }
+html[data-visual="relevo"] nav.tabs a.on::before { box-shadow: var(--dn); }
+html[data-visual="relevo"] nav.tabs a .dot { box-shadow: none; background: var(--red); color: #141817; }
+
+/* tipografia */
+html[data-visual="relevo"] h1, html[data-visual="relevo"] h2 { font-family: var(--sans); color: var(--text); }
+html[data-visual="relevo"] h2, html[data-visual="relevo"] .hello h2 { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; margin: 4px 0 8px; text-shadow: none; }
+html[data-visual="relevo"] h3 { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--label3);
+  margin: 30px 18px 10px; text-shadow: none; }
+html[data-visual="relevo"] h3::before, html[data-visual="relevo"] h3::after { display: none; }
+html[data-visual="relevo"] .eyebrow { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-shadow: none; }
+html[data-visual="relevo"] .hello .d, html[data-visual="relevo"] .lead, html[data-visual="relevo"] .muted { color: var(--label2); }
+html[data-visual="relevo"] .card, html[data-visual="relevo"] .facts, html[data-visual="relevo"] .radar-card, html[data-visual="relevo"] li.prod, html[data-visual="relevo"] li.count-item {
+  background: var(--bg); color: var(--text); border: 0; box-shadow: var(--up); backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 24px; }
+html[data-visual="relevo"] .card { padding: 16px; margin-bottom: 18px; }
+html[data-visual="relevo"] li.prod.low, html[data-visual="relevo"] li.prod.warn, html[data-visual="relevo"] li.count-item.done { border: 0; background: var(--bg); }
+html[data-visual="relevo"] li.prod { border-radius: 24px; padding: 14px 16px; margin-bottom: 12px; }
+html[data-visual="relevo"] .radar-card { background: var(--bg); color: var(--text); }
+html[data-visual="relevo"] .kpi span { color: var(--label2); }
+html[data-visual="relevo"] .card.empty, html[data-visual="relevo"] .empty { color: var(--label2); }
+html[data-visual="relevo"] .hint, html[data-visual="relevo"] .small.muted { color: var(--label2); }
+
+/* botões: peso saltado; ao apertar, afunda e encolhe */
+html[data-visual="relevo"] button, html[data-visual="relevo"] .btn {
+  background: linear-gradient(100deg, var(--coralhi), var(--coral)); color: var(--sobre); border: 0; border-radius: 27px;
+  min-height: 54px; padding: 0 24px; box-shadow: var(--ups); font-weight: 600; letter-spacing: -.01em;
+  transition: transform .2s cubic-bezier(.32,.72,0,1), box-shadow .2s cubic-bezier(.32,.72,0,1); }
+html[data-visual="relevo"] button:active, html[data-visual="relevo"] .btn:active { transform: scale(.97); box-shadow: var(--dns); }
+html[data-visual="relevo"] button.secondary, html[data-visual="relevo"] .btn.secondary {
+  background: var(--bg); color: var(--text); border: 0; border-radius: 18px; min-height: 44px; padding: 0 18px; box-shadow: var(--ups); font-weight: 500; }
+html[data-visual="relevo"] button.secondary:active, html[data-visual="relevo"] .btn.secondary:active { transform: scale(.94); box-shadow: var(--dns); }
+html[data-visual="relevo"] button.danger { background: var(--bg); color: var(--red); border: 0; box-shadow: var(--ups); min-height: 44px; border-radius: 18px; }
+html[data-visual="relevo"] button.danger:active { transform: scale(.94); box-shadow: var(--dns); }
+html[data-visual="relevo"] button.ghost { background: transparent; color: var(--accent); box-shadow: none; min-height: 44px; border-radius: 18px; }
+html[data-visual="relevo"] button.ghost:active { transform: scale(.94); background: var(--bg); box-shadow: var(--dns); }
+html[data-visual="relevo"] button:disabled { opacity: .4; }
+html[data-visual="relevo"] .fab { background: linear-gradient(100deg, var(--coralhi), var(--coral)); color: var(--sobre); box-shadow: var(--ups); border-radius: 27px; min-height: 54px; }
+html[data-visual="relevo"] .fab svg { color: var(--sobre); }
+html[data-visual="relevo"] .fab:active { transform: scale(.97); box-shadow: var(--dns); }
+html[data-visual="relevo"] .qty button { background: var(--bg); color: var(--text); box-shadow: var(--ups); border-radius: 19px; width: 38px; min-height: 38px; }
+html[data-visual="relevo"] .qty button:active { transform: scale(.9); box-shadow: var(--dns); }
+
+/* campos: afundados */
+html[data-visual="relevo"] input[type=text], html[data-visual="relevo"] input[type=email], html[data-visual="relevo"] input[type=number], html[data-visual="relevo"] input[type=password],
+html[data-visual="relevo"] input[type=date], html[data-visual="relevo"] input[type=time], html[data-visual="relevo"] input[type=search], html[data-visual="relevo"] select, html[data-visual="relevo"] textarea {
+  background: var(--bg); color: var(--text); border: 0; border-radius: 16px; box-shadow: var(--dn); min-height: 48px; }
+html[data-visual="relevo"] input[type=search] { border-radius: 23px; min-height: 46px; }
+html[data-visual="relevo"] input::placeholder { color: var(--label3); }
+html[data-visual="relevo"] input:focus { outline: none; box-shadow: var(--dn), 0 0 0 2px var(--coral); }
+html[data-visual="relevo"] label { color: var(--label2); font-weight: 600; font-size: 14px; }
+html[data-visual="relevo"] .search svg { color: var(--label3); }
+
+/* chips e seletor segmentado: trilho afundado, peça saltada */
+html[data-visual="relevo"] .chips { gap: 10px; }
+html[data-visual="relevo"] .chip { background: var(--bg); color: var(--label2); border: 0; box-shadow: var(--ups); min-height: 36px; }
+html[data-visual="relevo"] .chip.on { background: var(--bg); color: var(--accent); box-shadow: var(--dn); }
+html[data-visual="relevo"] .chip:active { transform: scale(.94); box-shadow: var(--dns); }
+html[data-visual="relevo"] .chip .c { opacity: 1; color: var(--label3); }
+html[data-visual="relevo"] .chip.red .c { color: var(--red); }
+html[data-visual="relevo"] .toggle { background: var(--bg); box-shadow: var(--dn); border-radius: 22px; padding: 5px; gap: 6px; }
+html[data-visual="relevo"] .toggle button { background: transparent; color: var(--label2); box-shadow: none; border-radius: 17px; min-height: 40px; }
+html[data-visual="relevo"] .toggle button.on { background: var(--bg); color: var(--accent); box-shadow: var(--ups); }
+html[data-visual="relevo"] .toggle button:active { transform: scale(.94); box-shadow: var(--dns); }
+
+/* etiquetas de estado: afundadas, cor só no texto */
+html[data-visual="relevo"] .banner { background: var(--bg); box-shadow: var(--dns); border: 0; border-radius: 16px; }
+html[data-visual="relevo"] .banner.red { color: var(--red); background: var(--bg); border: 0; }
+html[data-visual="relevo"] .banner.amber { color: var(--amber); border: 0; }
+html[data-visual="relevo"] .banner.green { color: var(--green); border: 0; }
+html[data-visual="relevo"] .banner.lock { background: var(--bg); color: var(--text); border: 0; box-shadow: var(--dns); }
+html[data-visual="relevo"] .banner.lock b { color: var(--accent); }
+html[data-visual="relevo"] .pill { box-shadow: var(--dns); border: 0; background: var(--bg); }
+html[data-visual="relevo"] .pill.red { background: var(--bg); color: var(--red); }
+html[data-visual="relevo"] .pill.amber { background: var(--bg); color: var(--amber); }
+html[data-visual="relevo"] .pill.green { background: var(--bg); color: var(--green); }
+html[data-visual="relevo"] .pill.gray { background: var(--bg); color: var(--label2); }
+html[data-visual="relevo"] .st.ok { color: var(--green); } html[data-visual="relevo"] .st.late { color: var(--amber); } html[data-visual="relevo"] .st.bad { color: var(--red); }
+
+/* progresso e níveis: trilho afundado, preenchimento em coral */
+html[data-visual="relevo"] .progress { background: var(--bg); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
+html[data-visual="relevo"] .progress > div { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; }
+html[data-visual="relevo"] .bar { background: var(--bg); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
+html[data-visual="relevo"] .bar i { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; }
+html[data-visual="relevo"] .bar.red i { background: var(--red); } html[data-visual="relevo"] .bar.amber i { background: var(--amber); }
+html[data-visual="relevo"] .bar.gray i { background: var(--label3); }
+
+/* fotos e miniaturas: poço afundado */
+html[data-visual="relevo"] .thumb, html[data-visual="relevo"] .hero, html[data-visual="relevo"] .photos figure { box-shadow: var(--dns); border: 0; }
+html[data-visual="relevo"] .supplier .hd, html[data-visual="relevo"] .supplier .it { border-color: var(--line); }
+html[data-visual="relevo"] .supplier .it .q { color: var(--red); }
+html[data-visual="relevo"] .facts { gap: 0; }
+html[data-visual="relevo"] .facts > div { border-color: var(--line); }
+html[data-visual="relevo"] .facts span { color: var(--label2); }
+html[data-visual="relevo"] .facts b { color: var(--text); }
+html[data-visual="relevo"] .facts b.red { color: var(--red); } html[data-visual="relevo"] .facts b.miss { color: var(--amber); }
+
+/* sobreposições */
+html[data-visual="relevo"] .overlay { background: rgba(26,30,28,.82); color: var(--text); }
+html[data-visual="relevo"] .toast { background: var(--bg); color: var(--text); border: 0; box-shadow: var(--up); border-radius: 18px; }
+html[data-visual="relevo"] .empty svg { color: var(--accent); }
+html[data-visual="relevo"] summary { color: var(--accent); }
+html[data-visual="relevo"] .foot { color: var(--label3); }
+html[data-visual="relevo"] table.hist td, html[data-visual="relevo"] table.hist th { border-color: var(--line); }
+html[data-visual="relevo"] table.hist th { color: var(--label2); }
+
+/* seletores de categoria e painéis de números: trilho afundado, peça saltada (sem o botão primário) */
+html[data-visual="relevo"] .seg { background: var(--bg); box-shadow: var(--dn); border-radius: 22px; padding: 4px; gap: 4px; margin: 14px 0 14px; }
+html[data-visual="relevo"] .seg-b { background: transparent; color: var(--label2); box-shadow: none; min-height: 40px; padding: 6px 4px; border-radius: 18px; font-size: 14px; font-weight: 500; letter-spacing: -.01em; }
+html[data-visual="relevo"] .seg-b.on { background: var(--bg); color: var(--accent); box-shadow: var(--ups); }
+html[data-visual="relevo"] .seg-b:active { transform: scale(.94); box-shadow: var(--dns); }
+html[data-visual="relevo"] .stat { background: var(--bg); color: var(--text); box-shadow: var(--dn); border: 0; border-radius: 18px; padding: 10px 12px; min-height: 66px; }
+html[data-visual="relevo"] .stat.on { background: var(--bg); box-shadow: var(--ups); border: 0; }
+html[data-visual="relevo"] .stat:active { transform: scale(.97); box-shadow: var(--dns); }
+html[data-visual="relevo"] .stat span { color: var(--label2); }
+html[data-visual="relevo"] .stat.on span { color: var(--text); }
+html[data-visual="relevo"] .stat b { color: var(--text); }
+html[data-visual="relevo"] .stat.red b { color: var(--red); }
+html[data-visual="relevo"] .stat.amber b { color: var(--amber); }
+html[data-visual="relevo"] .stat.zero b { color: var(--label3); }
+html[data-visual="relevo"] .stat.zero span { color: var(--label3); }
+
+/* Relevo não usa os reflexos de vidro do tema noite: cartões, botões e chips ficam lisos, só com sombra */
+html[data-visual="relevo"] body.glass :is(li.prod, .card, .kcard, .facts, li.count-item, .banner, .chip, .qty button, .toggle, .thumb.ill, .search, .fab, .btn, button, .since)::before,
+html[data-visual="relevo"] body.glass :is(li.prod, .card, .kcard, li.count-item, .fab, .chip.on)::after { display: none !important; }
+html[data-visual="relevo"] .card > .toggle { margin: 0; }
+html[data-visual="relevo"] h3 { margin: 30px 4px 10px; }
+
+/* "segurar para confirmar" (Relevo): o preenchimento corre enquanto o dedo fica apertado */
+html[data-visual="relevo"] .hold-ov { background: rgba(26,30,28,.84); padding: 24px; }
+html[data-visual="relevo"] .hold-box { width: 100%; max-width: 340px; background: var(--bg); color: var(--text); border-radius: 28px; box-shadow: var(--up); padding: 24px 20px 18px; font-size: 16px; font-weight: 400; line-height: 1.4; }
+html[data-visual="relevo"] .hold-box p { margin: 0 0 20px; color: var(--text); }
+html[data-visual="relevo"] .hold-yes { position: relative; overflow: hidden; width: 100%; background: var(--bg); color: var(--red); box-shadow: var(--ups); min-height: 54px; border-radius: 27px; padding: 0; margin-bottom: 10px; }
+html[data-visual="relevo"] .hold-yes .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(100deg, var(--coralhi), var(--coral)); opacity: .9; }
+html[data-visual="relevo"] .hold-yes .lbl { position: relative; z-index: 1; }
+html[data-visual="relevo"] .hold-yes.holding { box-shadow: var(--dns); }
+html[data-visual="relevo"] .hold-yes.holding .fill { animation: holdFill .9s linear forwards; }
+html[data-visual="relevo"] .hold-no { width: 100%; }
+@keyframes holdFill { to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { html[data-visual="relevo"] .hold-yes.holding .fill { animation-duration: 1.8s; } }
+html[data-visual="relevo"] .hold-yes.holding { color: var(--sobre); }
