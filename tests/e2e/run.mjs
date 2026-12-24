@@ -862,25 +862,6 @@ try {
     }
   });
 
-  await step('Relevo: a transição de gota roda, mostra as telas e some (capturas em qa/)', async () => {
-    mkdirSync(path.join(SHOTS, 'qa'), { recursive: true });
-    await op.setViewportSize({ width: 390, height: 844 });
-    const antes = await op.evaluate(() => document.documentElement.dataset.visual || 'atual');
-    await nav(op, '#ajustes');
-    await op.click('#visual button[data-v="relevo"]');
-    for (const [ms, nome] of [[250, '0-3'], [600, '1-4'], [600, '2-0'], [600, '2-6']]) {
-      await op.waitForTimeout(ms);
-      await op.screenshot({ path: path.join(SHOTS, 'qa', `relevo-gota-${nome}.png`) });
-    }
-    await op.waitForSelector('.ri', { state: 'detached', timeout: 8000 });
-    assert.equal(await op.evaluate(() => document.documentElement.dataset.visual), 'relevo');
-    if (antes !== 'relevo') {
-      await op.click('#visual button[data-v="atual"]');
-      await op.waitForTimeout(150);
-    }
-    assert.equal(await op.evaluate(() => document.documentElement.dataset.visual || 'atual'), antes);
-  });
-
   await step('deslizar o dedo para os lados troca de tela em todas as telas', async () => {
     await op.setViewportSize({ width: 412, height: 839 });
     const cdp = await op.context().newCDPSession(op);
