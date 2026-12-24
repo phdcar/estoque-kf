@@ -2255,7 +2255,8 @@ async function viewSettings() {
   for (const b of $$('#visual button')) b.onclick = () => {
     try { localStorage.setItem(VISUAL_KEY, b.dataset.v); } catch { /* sem espaço */ }
     applyVisual(b.dataset.v);
-    route();
+    // a pílula é marcada aqui: a tela não é redesenhada, então o estado ativo tem de mudar nos botões
+    for (const x of $$('#visual button')) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }
   };
   $('#logout').onclick = async () => {
     const n = await cloud.countPending();

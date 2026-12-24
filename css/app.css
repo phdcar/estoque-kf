@@ -1234,7 +1234,7 @@ html[data-visual="relevo"] .chip:active { transform: scale(.94); box-shadow: var
 html[data-visual="relevo"] .chip .c { opacity: 1; color: var(--label3); }
 html[data-visual="relevo"] .chip.red .c { color: var(--red); }
 html[data-visual="relevo"] .toggle { background: var(--bg); box-shadow: var(--dn); border-radius: 22px; padding: 5px; gap: 6px; }
-html[data-visual="relevo"] .toggle button { background: transparent; color: var(--label2); box-shadow: none; border-radius: 17px; min-height: 40px; }
+html[data-visual="relevo"] .toggle button { background: transparent; color: var(--label2); box-shadow: none; border-radius: 17px; min-height: 40px; transition: background .25s ease, box-shadow .25s ease, color .25s ease; }
 html[data-visual="relevo"] .toggle button.on { background: var(--bg); color: var(--accent); box-shadow: var(--ups); }
 html[data-visual="relevo"] .toggle button:active { transform: scale(.94); box-shadow: var(--dns); }
 
