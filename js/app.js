@@ -13,7 +13,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.17';
+export const APP_VERSION = '0.9.18';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -117,11 +117,13 @@ async function setQty(id, after, type, extra = {}) {
 const b64uBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushCanAsk = () => typeof Notification !== 'undefined' && Notification.permission !== 'granted' && ('setAppBadge' in navigator || 'PushManager' in window);
+// avisos já liberados neste celular: Ajustes mostra o estado com ponto verde, nos três visuais
+const pushIsOn = () => typeof Notification !== 'undefined' && Notification.permission === 'granted';
 function pushStatusText() {
   const ios = /iPhone|iPad/.test(navigator.userAgent);
   if (ios && !standalone()) return 'No iPhone, primeiro instale o app na tela de início (veja abaixo) e abra por lá. Precisa do iOS 16.4 ou mais novo.';
   if (typeof Notification === 'undefined' || !('PushManager' in window || 'setAppBadge' in navigator)) return 'Este celular ou navegador não aceita notificações do app.';
-  if (Notification.permission === 'granted') return 'Ativado neste celular.';
+  if (Notification.permission === 'granted') return 'Avisos ativos neste celular.';
   if (Notification.permission === 'denied') return 'As notificações estão bloqueadas. Libere nos ajustes do celular.';
   return 'Ainda não ativado neste celular.';
 }
@@ -2309,7 +2311,7 @@ async function viewSettings() {
     <h3>Notificações e número no ícone</h3>
     <div class="card small">
       <p style="margin-top:0">${isOwner() ? 'Receba no celular um aviso a cada mudança no estoque e, na segunda-feira, um resumo às 8h, o lembrete da conferência às 17h e um aviso se a conferência passar do horário limite. O número no ícone do app mostra quantos produtos estão abaixo do alerta (inclui os esgotados) ou vencidos, mesmo com o app fechado.' : 'Receba na segunda-feira, às 17h, o lembrete quando a conferência ainda não foi feita. O número no ícone do app mostra quantos produtos estão abaixo do alerta ou vencidos.'}</p>
-      <p id="push-st" class="muted">${pushStatusText()}</p>
+      <p id="push-st" class="${pushIsOn() ? 'push-state' : 'muted'}">${pushStatusText()}</p>
       ${pushCanAsk() ? `<p style="margin-bottom:0"><button class="block secondary" id="push-on">Ativar notificações</button></p>` : ''}
     </div>
     <h3>Instalar no celular</h3>
