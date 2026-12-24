@@ -1315,6 +1315,8 @@ html[data-visual="relevo"] table.hist th { color: var(--label2); }
 html[data-visual="relevo"] .bars { background: var(--bg); box-shadow: var(--ups); border: 0; border-radius: 20px; padding: 6px 18px; }
 html[data-visual="relevo"] .bars .br { background: transparent; box-shadow: none; border-radius: 0; padding: 14px 0; border-top: 1px solid var(--line); }
 html[data-visual="relevo"] .bars .br:first-child { border-top: 0; }
+/* títulos de cartão no Relevo são neutros: coral fica só na ação principal */
+html[data-visual="relevo"] .card > h4 { color: var(--text); }
 html[data-visual="relevo"] table.hist.days { background: transparent; box-shadow: none; border-radius: 0; padding: 0; }
 html[data-visual="relevo"] table.hist.days b.st { display: inline-block; padding: 4px 11px; border-radius: 999px; background: var(--bg); box-shadow: var(--ups); color: var(--label2); font-size: 13px; }
 html[data-visual="relevo"] table.hist.days b.st.ok { color: var(--green); }
