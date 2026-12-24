@@ -1336,3 +1336,10 @@ html[data-visual="relevo"] .radar-card .kpis { display: grid; grid-template-colu
 html[data-visual="relevo"] .radar-card .kpi { display: flex; flex-wrap: wrap; align-items: center; background: var(--bg); box-shadow: var(--ups); border: 0; border-radius: 22px; padding: 14px 16px; min-height: 88px; grid-column: auto; }
 html[data-visual="relevo"] .radar-card .kpi b { order: 1; margin-left: auto; font-size: 30px; font-weight: 700; }
 html[data-visual="relevo"] .radar-card .kpi span { order: 2; width: 100%; margin-top: 10px; font-size: 14px; white-space: normal; }
+
+/* Relevo (Ata Viva): listas de produtos num cartão único, linhas finas entre os itens; sem cartão por item */
+html[data-visual="relevo"] ul.list { background: var(--bg); box-shadow: var(--up); border-radius: 26px; padding: 6px 18px; margin: 0 0 18px; }
+html[data-visual="relevo"] ul.list > li.prod, html[data-visual="relevo"] ul.list > li.count-item {
+  background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important;
+  border-bottom: 1px solid var(--sep) !important; margin: 0 !important; padding: 16px 0 !important; }
+html[data-visual="relevo"] ul.list > li:last-child { border-bottom: 0 !important; }
