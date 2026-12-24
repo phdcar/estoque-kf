@@ -1237,7 +1237,7 @@ html[data-visual="relevo"] .toggle { background: var(--bg); box-shadow: var(--dn
 html[data-visual="relevo"] .toggle button { background: transparent; color: var(--label2); box-shadow: none; border-radius: 17px; min-height: 40px; }
 /* seletor de visual: a pílula é um elemento só que desliza até o botão escolhido (os três visuais) */
 #visual { position: relative; }
-#visual button { position: relative; z-index: 1; background: transparent; box-shadow: none; }
+#visual button { position: relative; z-index: 1; background: transparent; box-shadow: none; white-space: nowrap; font-size: 15px; }
 #visual button.on { background: transparent; box-shadow: none; }
 #visual .vis-pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; z-index: 0; pointer-events: none; border-radius: 10px;
   background: linear-gradient(150deg, rgba(240,222,176,.36), rgba(205,178,126,.16) 50%, rgba(234,219,178,.24));
