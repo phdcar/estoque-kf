@@ -182,6 +182,7 @@ try {
     await page.fill('#mn', '0');
     await page.click('#save');
     assert.match(await page.textContent('#err'), /mínimo/);
+    await page.waitForTimeout(500); await shot(page, 'erro-formulario-minimo');
     await page.fill('#mn', '1');
     await page.click('#save');
     assert.match(await page.textContent('#err'), /validade ou marque ND/);
