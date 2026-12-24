@@ -1198,7 +1198,7 @@ html[data-visual="relevo"] .hint, html[data-visual="relevo"] .small.muted { colo
 
 /* botões: peso saltado; ao apertar, afunda e encolhe */
 html[data-visual="relevo"] button, html[data-visual="relevo"] .btn {
-  background: linear-gradient(100deg, var(--coralhi), var(--coral)); color: var(--sobre); border: 0; border-radius: 27px;
+  background: var(--bg); color: var(--text); border: 0; border-radius: 27px;
   min-height: 54px; padding: 0 24px; box-shadow: var(--ups); font-weight: 600; letter-spacing: -.01em;
   transition: transform .2s cubic-bezier(.32,.72,0,1), box-shadow .2s cubic-bezier(.32,.72,0,1); }
 html[data-visual="relevo"] button:active, html[data-visual="relevo"] .btn:active { transform: scale(.97); box-shadow: var(--dns); }
@@ -1210,9 +1210,10 @@ html[data-visual="relevo"] button.danger:active { transform: scale(.94); box-sha
 html[data-visual="relevo"] button.ghost { background: transparent; color: var(--accent); box-shadow: none; min-height: 44px; border-radius: 18px; }
 html[data-visual="relevo"] button.ghost:active { transform: scale(.94); background: var(--bg); box-shadow: var(--dns); }
 html[data-visual="relevo"] button:disabled { opacity: .4; }
-html[data-visual="relevo"] .fab { background: linear-gradient(100deg, var(--coralhi), var(--coral)); color: var(--sobre); box-shadow: var(--ups); border-radius: 27px; min-height: 54px; }
-html[data-visual="relevo"] .fab svg { color: var(--sobre); }
-html[data-visual="relevo"] .fab:active { transform: scale(.97); box-shadow: var(--dns); }
+/* ação principal (Relevo): trilho afundado com o texto em coral; o resto dos botões é peça saltada neutra, e o coral fica só no que é principal */
+html[data-visual="relevo"] .fab, html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost) { background: var(--bg); color: var(--accent); box-shadow: var(--dn); border-radius: 27px; min-height: 54px; font-weight: 700; }
+html[data-visual="relevo"] .fab svg { color: var(--accent); }
+html[data-visual="relevo"] .fab:active, html[data-visual="relevo"] button.block:active { transform: scale(.97); box-shadow: var(--dns); }
 html[data-visual="relevo"] .qty button { background: var(--bg); color: var(--text); box-shadow: var(--ups); border-radius: 19px; width: 38px; min-height: 38px; }
 html[data-visual="relevo"] .qty button:active { transform: scale(.9); box-shadow: var(--dns); }
 
