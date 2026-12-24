@@ -1452,3 +1452,10 @@ html[data-visual="relevo"][data-tema="claro"] .bar.ideal i { background: linear-
 @media (prefers-reduced-motion: reduce) {
   .bar.amber::before, .bar.red::before { animation: none; opacity: .7; transform: none; }
 }
+
+/* ---------- entrada: composição centrada na altura da tela; coral só na ação principal ---------- */
+body.entrada main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding-top: 24px; padding-bottom: calc(40px + var(--safe-b)); }
+body.entrada .auth { width: 100%; }
+html[data-visual="relevo"] .auth .toggle button.on { color: var(--text); }
+html[data-visual="relevo"] .auth .esqueci .link-btn { color: var(--label2); font-weight: 400; }
+.auth .esqueci .link-btn { min-height: 44px; }
