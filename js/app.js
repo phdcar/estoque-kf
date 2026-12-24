@@ -1690,7 +1690,13 @@ async function viewForm(id) {
   const showErr = (m, field) => {
     const el = $('#err'); el.textContent = m; el.classList.remove('hidden');
     $$('#f input').forEach(i => i.classList.toggle('invalid', i.id === field));
-    if (field) $('#' + field).focus();
+    // a mensagem sobe para logo acima do rótulo do primeiro campo com erro, e a tela rola até ela: quem tocou em Salvar vê o porquê
+    let anchor = field && document.querySelector(`#f label[for="${field}"]`);
+    // sobe até o filho direto do formulário, para a mensagem ocupar a largura toda mesmo dentro de uma linha de duas colunas
+    while (anchor && anchor.parentNode !== $('#f')) anchor = anchor.parentNode;
+    if (anchor) $('#f').insertBefore(el, anchor);
+    if (field) $('#' + field).focus({ preventScroll: true });
+    (anchor || el).scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   $('#f').onsubmit = async e => {
     e.preventDefault();
