@@ -694,8 +694,9 @@ async function viewDashboard() {
   const waHref = g => supWa(g.supplier, orderText(g.supplier, picked(g).map(i => i.pick.cx
     ? { qty: `${i.pick.q} cx`, name: `${i.name} (caixa com ${i.pick.box})` } : { qty: i.pick.q, name: i.name }), now()));
   const months = expiriesByMonth(S.products, now(), 6);
-  const h = now().getHours();
-  const hello = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  // a saudação segue o mesmo período do sobretítulo (noite, amanhecer, manhã, meio-dia, tarde, pôr do sol)
+  const per = skyState(now()).name;
+  const hello = per === 'noite' ? 'Boa noite' : per === 'amanhecer' || per === 'manha' || (per === 'meiodia' && now().getHours() < 12) ? 'Bom dia' : 'Boa tarde';
   const today = now().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const todayCap = today.charAt(0).toUpperCase() + today.slice(1);
   main().innerHTML = `
@@ -715,11 +716,11 @@ async function viewDashboard() {
       <div class="radar ${sm.alerta ? 'alert' : ''}">${radarSvg(S.products)}
         <div class="ctr"><b id="radar-n">${sm.alerta}</b><span>Em alerta</span></div></div>
       <div class="kpis">
-        <a class="kpi red" href="#estoque/alerta"><span><i style="background:#F2A49C"></i>Abaixo do mínimo</span><b>${sm.alerta}</b></a>
-        <a class="kpi red" href="#estoque/alerta"><span><i style="background:#E0796F"></i>Esgotados (zerados)</span><b>${sm.esgotado}</b></a>
-        <a class="kpi amber" href="#estoque/atencao"><span><i style="background:#EBCB8B"></i>No limite</span><b>${sm.atencao}</b></a>
-        <a class="kpi green" href="#estoque/ok"><span><i style="background:#9ED2B5"></i>Em dia</span><b>${sm.ok}</b></a>
-        <a class="kpi ${sm.vencido ? 'red' : 'gray'}" href="#estoque/validade"><span><i style="background:#C99A92"></i>Vencidos</span><b>${sm.vencido}</b></a>
+        <a class="kpi red${sm.alerta?'':' zero'}" href="#estoque/alerta"><span><i style="background:#F2A49C"></i>Abaixo do mínimo</span><b>${sm.alerta}</b></a>
+        <a class="kpi red${sm.esgotado?'':' zero'}" href="#estoque/alerta"><span><i style="background:#E0796F"></i>Esgotados (zerados)</span><b>${sm.esgotado}</b></a>
+        <a class="kpi amber${sm.atencao?'':' zero'}" href="#estoque/atencao"><span><i style="background:#EBCB8B"></i>No limite</span><b>${sm.atencao}</b></a>
+        <a class="kpi green${sm.ok?'':' zero'}" href="#estoque/ok"><span><i style="background:#9ED2B5"></i>Em dia</span><b>${sm.ok}</b></a>
+        <a class="kpi ${sm.vencido ? 'red' : 'gray'}${sm.vencido?'':' zero'}" href="#estoque/validade"><span><i style="background:#C99A92"></i>Vencidos</span><b>${sm.vencido}</b></a>
         <a class="kpi amber" href="#estoque/validade"><span><i style="background:#E8C27A"></i>Vencem em ${EXPIRY_SOON} dias</span><b>${sm.venceLogo}</b></a>
         <a class="kpi gray" href="#estoque/incompleto"><span><i style="background:#9A9284"></i>Cadastro incompleto</span><b>${sm.incompleto}</b></a>
       </div>
