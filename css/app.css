@@ -1235,6 +1235,15 @@ html[data-visual="relevo"] .chip .c { opacity: 1; color: var(--label3); }
 html[data-visual="relevo"] .chip.red .c { color: var(--red); }
 html[data-visual="relevo"] .toggle { background: var(--bg); box-shadow: var(--dn); border-radius: 22px; padding: 5px; gap: 6px; }
 html[data-visual="relevo"] .toggle button { background: transparent; color: var(--label2); box-shadow: none; border-radius: 17px; min-height: 40px; }
+/* seletor de visual: a pílula é um elemento só que desliza até o botão escolhido (os três visuais) */
+#visual { position: relative; }
+#visual button { position: relative; z-index: 1; background: transparent; box-shadow: none; }
+#visual button.on { background: transparent; box-shadow: none; }
+#visual .vis-pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; z-index: 0; pointer-events: none; border-radius: 10px;
+  background: linear-gradient(150deg, rgba(240,222,176,.36), rgba(205,178,126,.16) 50%, rgba(234,219,178,.24));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 4px 10px -4px rgba(0,0,0,.5);
+  transition: transform .38s cubic-bezier(.22,.8,.24,1), width .38s cubic-bezier(.22,.8,.24,1); }
+html[data-visual="relevo"] #visual .vis-pill { background: var(--bg); box-shadow: var(--ups); border-radius: 17px; }
 html[data-visual="relevo"] .toggle button.on { background: var(--bg); color: var(--accent); box-shadow: var(--ups); }
 html[data-visual="relevo"] .toggle button:active { transform: scale(.94); box-shadow: var(--dns); }
 

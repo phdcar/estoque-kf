@@ -247,6 +247,14 @@ const VISUAL_KEY = 'kf-visual';
 const VISUAIS = ['atual', 'relevo', 'relevo-claro'];
 const COR_TEMA = { atual: '#121A24', relevo: '#1A1E1C', 'relevo-claro': '#E2E9E5' };
 function loadVisual() { try { const v = localStorage.getItem(VISUAL_KEY); return VISUAIS.includes(v) ? v : 'atual'; } catch { return 'atual'; } }
+// a pílula do seletor de visual desliza até o botão escolhido (instant: sem animação, ao abrir a tela)
+function moveVisualPill(b, instant) {
+  const pill = document.querySelector('#visual .vis-pill');
+  if (!pill || !b) return;
+  pill.style.transition = instant ? 'none' : '';
+  pill.style.width = b.offsetWidth + 'px';
+  pill.style.transform = `translateX(${b.offsetLeft}px)`;
+}
 function applyVisual(v) {
   const el = document.documentElement;
   if (v === 'atual') { delete el.dataset.visual; delete el.dataset.tema; }
@@ -2258,7 +2266,7 @@ async function viewSettings() {
     <h2>Conta e clínica</h2>
     <h3>Visual</h3>
     <div class="card">
-      <div class="toggle" id="visual" role="group" aria-label="Visual do app">
+      <div class="toggle" id="visual" role="group" aria-label="Visual do app"><span class="vis-pill" aria-hidden="true"></span>
         <button type="button" data-v="atual" class="${loadVisual() === 'atual' ? 'on' : ''}" aria-pressed="${loadVisual() === 'atual'}">Atual</button>
         <button type="button" data-v="relevo" class="${loadVisual() === 'relevo' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo'}">Relevo</button>
         <button type="button" data-v="relevo-claro" class="${loadVisual() === 'relevo-claro' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo-claro'}">Relevo claro</button>
@@ -2320,9 +2328,12 @@ async function viewSettings() {
   for (const b of $$('#visual button')) b.onclick = async () => {
     try { localStorage.setItem(VISUAL_KEY, b.dataset.v); } catch { /* sem espaço */ }
     applyVisual(b.dataset.v);
-    await route();
+    // a pílula é marcada aqui: a tela não é redesenhada, então o estado ativo tem de mudar nos botões
+    for (const x of $$('#visual button')) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }
+    moveVisualPill(b, false);
     if (b.dataset.v === 'relevo') playRelevoIntro();
   };
+  moveVisualPill($('#visual button.on'), true);
   $('#logout').onclick = async () => {
     const n = await cloud.countPending();
     if (n && !await askConfirm(`${n === 1 ? 'Há 1 alteração ainda não enviada' : `Há ${n} alterações ainda não enviadas`}. Se sair agora, ${n === 1 ? 'ela será perdida' : 'elas serão perdidas'}. Sair mesmo assim?`)) return;
