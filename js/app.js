@@ -281,71 +281,6 @@ function askConfirm(msg) {
     ov.querySelector('.hold-no').onclick = () => done(false);
   });
 }
-// transição ao ligar o Relevo (referência: vídeo IMG_2905): os cartões descem e se alongam como massa,
-// se fundem numa gota que treme, soltam gotas menores que voltam a ser cartões lisos. ~3,4 s; some sozinha.
-async function playRelevoIntro() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const srcs = [...document.querySelectorAll('header.top, main .card, main li.prod, main .seg, main .toggle, main .chips, main .banner, nav.tabs')]
-    .filter(e => e.getClientRects().length).slice(0, 14);
-  if (!srcs.length) return;
-  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
-  const ov = document.createElement('div');
-  ov.className = 'ri';
-  ov.setAttribute('aria-hidden', 'true');
-  ov.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><filter id="ri-goo" color-interpolation-filters="sRGB">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b"/>
-      <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -11" result="g"/>
-      <feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></defs></svg><div class="ri-stage"></div>`;
-  document.body.append(ov);
-  const stage = ov.querySelector('.ri-stage');
-  stage.style.filter = 'url(#ri-goo)';
-  const blobs = srcs.map(e => {
-    const r = e.getBoundingClientRect();
-    const b = document.createElement('div');
-    b.className = 'ri-b';
-    Object.assign(b.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-    stage.append(b);
-    return { b, r, rad: Math.min(24, r.height / 2) };
-  });
-  // a massa desce e estica (cartões de cima) e os de baixo escorrem; depois tudo se junta num círculo no centro
-  const anims = blobs.map(({ b, r, rad }, i) => {
-    const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
-    const s = Math.max(0.12, Math.min(1, 84 / Math.max(r.width, r.height)));
-    const drip = r.top < H / 2 ? 14 : 0;
-    const e = 'cubic-bezier(.32,.72,0,1)';
-    return b.animate([
-      { transform: 'translate(0,0) scale(1,1)', borderRadius: rad + 'px', easing: e, offset: 0 },
-      { transform: `translate(0,${drip}px) scale(1,1.12)`, borderRadius: rad + 'px', easing: 'ease-in', offset: 0.16 },   // ~0,5 s: começa a descer e a escorrer
-      { transform: `translate(0,${drip + 10}px) scale(1,1.1)`, borderRadius: rad + 'px', easing: e, offset: 0.33 },    // ~1,1 s
-      { transform: `translate(${dx}px,${dy}px) scale(${s})`, borderRadius: '50%', easing: 'ease-in-out', offset: 0.5 }, // ~1,6 s: vira círculo no centro
-      { transform: `translate(${dx}px,${dy}px) scale(${s})`, borderRadius: '50%', offset: 0.62 },                    // ~2,0 s: treme sozinho
-      { transform: `translate(${dx}px,${dy}px) scale(${s * 0.96},${s * 1.04})`, borderRadius: '50%', easing: 'ease-in-out', offset: 0.72 },
-      { transform: 'translate(0,0) scale(1,1)', borderRadius: rad + 'px', easing: e, offset: 0.9 },                    // ~3,0 s: volta a cartão liso
-      { transform: 'translate(0,0) scale(1,1)', borderRadius: rad + 'px', offset: 1 },
-    ], { duration: 3300, delay: i * 25, fill: 'both' });
-  });
-  // gotas menores que se soltam do círculo e crescem de volta (2,1 a 3,3 s)
-  const drops = [[-0.36, 0.1], [0.34, 0.12], [0, -0.3]].map(([fx, fy], k) => {
-    const d = document.createElement('div');
-    d.className = 'ri-b';
-    const size = 26;
-    Object.assign(d.style, { left: cx - size / 2 + 'px', top: cy - size / 2 + 'px', width: size + 'px', height: size + 'px', borderRadius: '50%' });
-    stage.append(d);
-    const tx = cx + fx * 120, ty = cy + fy * 160;
-    return d.animate([
-      { transform: 'translate(0,0) scale(0)', offset: 0.5 },
-      { transform: `translate(${(tx - cx)}px,${(ty - cy)}px) scale(1.4)`, offset: 0.66, easing: 'ease-out' },
-      { transform: `translate(${(tx - cx)}px,${(ty - cy)}px) scale(1.4)`, offset: 0.74 },
-      { transform: 'translate(0,0) scale(0)', offset: 0.9 },
-      { transform: 'translate(0,0) scale(0)', offset: 1 },
-    ], { duration: 3300, delay: 40 * k, fill: 'both' });
-  });
-  await Promise.all(anims.map(a => a.finished.catch(() => {})));
-  ov.style.transition = 'opacity .25s ease';
-  ov.style.opacity = '0';
-  await new Promise(r => setTimeout(r, 260));
-  ov.remove();
-}
 const main = () => $('#main');
 
 function route() {
@@ -2331,7 +2266,6 @@ async function viewSettings() {
     // a pílula é marcada aqui: a tela não é redesenhada, então o estado ativo tem de mudar nos botões
     for (const x of $$('#visual button')) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }
     moveVisualPill(b, false);
-    if (b.dataset.v === 'relevo') playRelevoIntro();
   };
   moveVisualPill($('#visual button.on'), true);
   $('#logout').onclick = async () => {

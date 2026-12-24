@@ -1324,7 +1324,3 @@ html[data-visual="relevo"] .hold-no { width: 100%; }
 @media (prefers-reduced-motion: reduce) { html[data-visual="relevo"] .hold-yes.holding .fill { animation-duration: 1.8s; } }
 html[data-visual="relevo"] .hold-yes.holding { color: var(--sobre); }
 
-/* transição do Relevo: cartões viram massa líquida (efeito de gota) e voltam */
-.ri { position: fixed; inset: 0; z-index: 50; background: var(--bg); pointer-events: none; overflow: hidden; }
-.ri-stage { position: absolute; inset: 0; }
-.ri-b { position: absolute; background: #262C29; transform-origin: 50% 50%; }
