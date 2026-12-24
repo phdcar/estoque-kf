@@ -14,6 +14,16 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Estoque KF">
+  <script>
+    // o visual salvo vale antes da primeira pintura (sem piscar o Atual); cor da barra de status acompanha
+    try {
+      var v = localStorage.getItem('kf-visual'), h = document.documentElement;
+      if (v === 'relevo' || v === 'relevo-claro') { h.dataset.visual = 'relevo'; if (v === 'relevo-claro') h.dataset.tema = 'claro'; }
+      var t = document.querySelector('meta[name="theme-color"]'), s = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      if (t) t.content = v === 'relevo-claro' ? '#E2E9E5' : v === 'relevo' ? '#1A1E1C' : '#121A24';
+      if (s) s.content = v === 'relevo-claro' ? 'default' : 'black-translucent';
+    } catch (e) { /* sem acesso ao armazenamento: segue com o Atual */ }
+  </script>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body class="glass">
