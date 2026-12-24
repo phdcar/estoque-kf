@@ -1356,3 +1356,61 @@ html[data-visual="relevo"] .stat.on { box-shadow: var(--dn); }
 html[data-visual="relevo"] .radar-card .kpi i { overflow: hidden; }
 html[data-visual="relevo"] .radar-card .kpi i::after { content: ''; position: absolute; left: 11px; top: 11px; width: 12px; height: 12px; border-radius: 50%; background: var(--label3); }
 html[data-visual="relevo"] .radar-card .kpi span { line-height: 1.25; }
+
+/* ===== Relevo: revisão da 3ª rodada (contraste, cartões compactos com ícone, ação principal, fim de rolagem) ===== */
+/* 1. textos com cor fixa clara no tema claro: viram a cor do texto do tema */
+html[data-visual="relevo"] .since strong { color: var(--text); }
+html[data-visual="relevo"] .since small { color: var(--label2); }
+html[data-visual="relevo"] .since.amber .ic, html[data-visual="relevo"] .since.amber strong { color: var(--orange); }
+html[data-visual="relevo"] .since.green .ic, html[data-visual="relevo"] .since.green strong { color: var(--green); }
+html[data-visual="relevo"] .since.amber { background: var(--bg); }
+html[data-visual="relevo"] .supplier .hd, html[data-visual="relevo"] .supplier .hd * { color: var(--text) !important; }
+/* 4. radar: número e rótulo por cima do ponteiro */
+html[data-visual="relevo"] .radar .ctr { position: relative; z-index: 2; }
+html[data-visual="relevo"] .radar .ctr b { color: var(--text); }
+html[data-visual="relevo"] .radar .ctr span { color: var(--label2); }
+html[data-visual="relevo"] .radar svg .sweep { opacity: .55; }
+/* 2. números de situação: tons do tema claro */
+html[data-visual="relevo"] .radar-card .kpi.red b { color: var(--red); }
+html[data-visual="relevo"] .radar-card .kpi.amber b { color: var(--orange); }
+html[data-visual="relevo"] .radar-card .kpi.green b { color: var(--green); }
+html[data-visual="relevo"] .radar-card .kpi.gray b { color: var(--label3); }
+/* 3. cartões compactos: ícone de verdade em círculo saltado, número no topo, rótulo embaixo */
+html[data-visual="relevo"] .radar-card .kpis { grid-auto-rows: 104px; }
+html[data-visual="relevo"] .radar-card .kpi span { margin-top: 40px; }
+html[data-visual="relevo"] .radar-card .kpi i::after { left: 9px; top: 9px; width: 16px; height: 16px; border-radius: 0; background: var(--label2);
+  -webkit-mask: var(--kpi-ico) center / contain no-repeat; mask: var(--kpi-ico) center / contain no-repeat; }
+html[data-visual="relevo"] .radar-card .kpi.red i::after { background: var(--red); }
+html[data-visual="relevo"] .radar-card .kpi.amber i::after { background: var(--orange); }
+html[data-visual="relevo"] .radar-card .kpi.green i::after { background: var(--green); }
+html[data-visual="relevo"] .radar-card .kpi:nth-child(1) { --kpi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v15M6 13l6 6 6-6'/%3E%3C/svg%3E"); }
+html[data-visual="relevo"] .radar-card .kpi:nth-child(2) { --kpi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M6 6l12 12'/%3E%3C/svg%3E"); }
+html[data-visual="relevo"] .radar-card .kpi:nth-child(3) { --kpi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M8 12h8'/%3E%3C/svg%3E"); }
+html[data-visual="relevo"] .radar-card .kpi:nth-child(4) { --kpi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+html[data-visual="relevo"] .radar-card .kpi:nth-child(5) { --kpi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 8v4.5l3 2'/%3E%3C/svg%3E"); }
+html[data-visual="relevo"] .radar-card .kpi:nth-child(6) { --kpi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='4' y='5.5' width='16' height='14' rx='3'/%3E%3Cpath d='M4 10h16M9 3.5v4M15 3.5v4'/%3E%3C/svg%3E"); }
+html[data-visual="relevo"] .radar-card .kpi:nth-child(7) { --kpi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E"); }
+/* 5. Novo: ação principal (trilho afundado, + e texto coral) */
+html[data-visual="relevo"] .add-btn { background: var(--bg); color: var(--accent); box-shadow: var(--dn); border-radius: 27px; min-height: 54px; font-weight: 700; }
+html[data-visual="relevo"] .add-btn svg { color: var(--accent); }
+/* 6. desenho do produto: branco quebrado, afundado */
+html[data-visual="relevo"] .hero, html[data-visual="relevo"] .thumb.ill { background: #EEF1EE; box-shadow: var(--dns); }
+html[data-visual="relevo"][data-tema="claro"] .hero, html[data-visual="relevo"][data-tema="claro"] .thumb.ill { background: #E9EEEB; }
+/* 7. o conteúdo que passa por trás da barra de abas some num degradê da cor do fundo */
+html[data-visual="relevo"] body::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 118px; pointer-events: none; z-index: 5;
+  background: linear-gradient(to bottom, transparent 0%, var(--bg) 62%); }
+/* rodada 3, ajustes finais */
+html[data-visual="relevo"] .radar-card .kpi { align-items: flex-start; align-content: flex-start; }
+html[data-visual="relevo"] .radar-card .kpi b { height: 34px; line-height: 34px; font-size: 28px; }
+html[data-visual="relevo"] .radar-card .kpi span { margin-top: 14px; }
+html[data-visual="relevo"] .radar-card .kpi.zero b { color: var(--label3) !important; }
+html[data-visual="relevo"] .kcard { background: var(--bg); box-shadow: var(--ups); border: 0; }
+html[data-visual="relevo"] .kcard span { color: var(--label2); }
+html[data-visual="relevo"] .kcard b { color: var(--text); }
+html[data-visual="relevo"] .kcard small { color: var(--label3); }
+html[data-visual="relevo"] .kcard.bad b { color: var(--red); }
+html[data-visual="relevo"]:not([data-tema="claro"]) .hero, html[data-visual="relevo"]:not([data-tema="claro"]) .thumb.ill { background: #D9DCD6; }
+html[data-visual="relevo"]:not([data-tema="claro"]) .add-btn { color: var(--coral); }
+html[data-visual="relevo"] .row > button { white-space: nowrap; font-size: 14px; }
+html[data-visual="relevo"] .big-img, html[data-visual="relevo"] .thumb.ill img { mix-blend-mode: multiply; }
+html[data-visual="relevo"]:not([data-tema="claro"]) .add-btn { color: var(--coral) !important; }
