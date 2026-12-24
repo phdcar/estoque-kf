@@ -13,7 +13,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.14';
+export const APP_VERSION = '0.9.15';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -242,6 +242,30 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
   .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------- navegação ----------
+// visual do app: 'atual' (padrão, sem mudança) ou 'relevo' (neumórfico). Guardado no aparelho.
+const VISUAL_KEY = 'kf-visual';
+function loadVisual() { try { return localStorage.getItem(VISUAL_KEY) === 'relevo' ? 'relevo' : 'atual'; } catch { return 'atual'; } }
+function applyVisual(v) { if (v === 'relevo') document.documentElement.dataset.visual = 'relevo'; else delete document.documentElement.dataset.visual; }
+applyVisual(loadVisual());
+// confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
+function askConfirm(msg) {
+  if (document.documentElement.dataset.visual !== 'relevo') return Promise.resolve(confirm(msg));
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'overlay hold-ov';
+    ov.innerHTML = `<div class="hold-box"><p>${esc(msg)}</p>
+      <button type="button" class="hold-yes"><span class="fill"></span><span class="lbl">Segure para confirmar</span></button>
+      <button type="button" class="secondary hold-no">Cancelar</button></div>`;
+    document.body.append(ov);
+    const yes = ov.querySelector('.hold-yes');
+    let timer = null;
+    const done = v => { clearTimeout(timer); ov.remove(); resolve(v); };
+    const stop = () => { clearTimeout(timer); yes.classList.remove('holding'); };
+    yes.addEventListener('pointerdown', e => { e.preventDefault(); yes.classList.add('holding'); timer = setTimeout(() => done(true), 900); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) yes.addEventListener(ev, stop);
+    ov.querySelector('.hold-no').onclick = () => done(false);
+  });
+}
 const main = () => $('#main');
 
 function route() {
@@ -1115,7 +1139,7 @@ function bindProductExtras(p) {
   const discard = async b => {
     const cur = await db.get('products', p.id);
     const lot = (cur.lots || []).find(l => l.id === b.dataset.discard);
-    if (!lot || !confirm(`Descartar ${lot.qty} un vencidas em ${fmtDay(lot.expiry)}? Isso entra como perda no relatório.`)) return;
+    if (!lot || !await askConfirm(`Descartar ${lot.qty} un vencidas em ${fmtDay(lot.expiry)}? Isso entra como perda no relatório.`)) return;
     const after = Math.max(0, Number(cur.quantity) - Number(lot.qty));
     const m = makeMove(cur, after, 'perda', { note: `Lote vencido em ${fmtDay(lot.expiry)}` });
     const lots = (cur.lots || []).filter(l => l.id !== lot.id);
@@ -1342,7 +1366,7 @@ async function viewOrder(id) {
     save(c => { c.supplier = s; });
   };
   $('#o-cancel').onclick = async () => {
-    if (!confirm('Cancelar este pedido?')) return;
+    if (!await askConfirm('Cancelar este pedido?')) return;
     await q;
     const cur = await db.get('orders', o.id);
     await db.put('orders', { ...cur, status: 'cancelado', updatedAt: new Date().toISOString(), _dirty: true });
@@ -1442,7 +1466,7 @@ async function viewProduct(id) {
   }
   bindProductExtras(p);
   $('#del').onclick = async () => {
-    if (!confirm(`Excluir "${p.name}"? Isso não pode ser desfeito.`)) return;
+    if (!await askConfirm(`Excluir "${p.name}"? Isso não pode ser desfeito.`)) return;
     const cur = await db.get('products', p.id);
     await db.put('products', { ...cur, deleted: true, updatedAt: new Date().toISOString(), updatedBy: S.profile.name, _dirty: true });
     await db.del('photos', p.id);
@@ -2160,6 +2184,13 @@ async function viewSettings() {
   main().innerHTML = `
     <div class="eyebrow">Ajustes</div>
     <h2>Conta e clínica</h2>
+    <h3>Visual</h3>
+    <div class="card">
+      <div class="toggle" id="visual" role="group" aria-label="Visual do app">
+        <button type="button" data-v="atual" class="${loadVisual() === 'atual' ? 'on' : ''}" aria-pressed="${loadVisual() === 'atual'}">Atual</button>
+        <button type="button" data-v="relevo" class="${loadVisual() === 'relevo' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo'}">Relevo</button>
+      </div>
+    </div>
     <div class="card">
       <div><b>${esc(S.profile.name)}</b> <span class="muted">(${isOwner() ? 'dono' : 'funcionário'})</span></div>
       <div class="small muted">${esc(S.profile.email || '')}</div>
@@ -2213,10 +2244,15 @@ async function viewSettings() {
   };
   info();
   $('#sync-now').onclick = async () => { await cloud.requestSync(); info(); toast(syncText(cloud.state)); };
+  for (const b of $$('#visual button')) b.onclick = () => {
+    try { localStorage.setItem(VISUAL_KEY, b.dataset.v); } catch { /* sem espaço */ }
+    applyVisual(b.dataset.v);
+    route();
+  };
   $('#logout').onclick = async () => {
     const n = await cloud.countPending();
-    if (n && !confirm(`${n === 1 ? 'Há 1 alteração ainda não enviada' : `Há ${n} alterações ainda não enviadas`}. Se sair agora, ${n === 1 ? 'ela será perdida' : 'elas serão perdidas'}. Sair mesmo assim?`)) return;
-    if (!n && !confirm('Sair desta conta neste celular?')) return;
+    if (n && !await askConfirm(`${n === 1 ? 'Há 1 alteração ainda não enviada' : `Há ${n} alterações ainda não enviadas`}. Se sair agora, ${n === 1 ? 'ela será perdida' : 'elas serão perdidas'}. Sair mesmo assim?`)) return;
+    if (!n && !await askConfirm('Sair desta conta neste celular?')) return;
     await cloud.signOut();
     await db.clearData();
     go('#painel');
@@ -2234,7 +2270,7 @@ async function viewSettings() {
   };
   if (!isOwner()) return;
   $('#newcode').onclick = async () => {
-    if (!confirm('Gerar um código novo? O código atual deixa de funcionar para novos cadastros.')) return;
+    if (!await askConfirm('Gerar um código novo? O código atual deixa de funcionar para novos cadastros.')) return;
     try { $('#code').textContent = await cloud.newCode(); toast('Código novo gerado'); }
     catch (e) { toast(cloud.errorText(e)); }
   };
@@ -2258,7 +2294,7 @@ async function viewSettings() {
       </div>`).join('');
     $$('#members [data-rm]').forEach(b => {
       b.onclick = async () => {
-        if (!confirm(`Tirar o acesso de ${b.dataset.nome}? A pessoa não verá mais o estoque.`)) return;
+        if (!await askConfirm(`Tirar o acesso de ${b.dataset.nome}? A pessoa não verá mais o estoque.`)) return;
         try { await cloud.removeMember(b.dataset.rm); toast('Acesso retirado'); render(); }
         catch (e) { toast(cloud.errorText(e)); }
       };
