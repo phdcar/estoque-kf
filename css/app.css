@@ -278,7 +278,10 @@ summary { cursor: pointer; color: var(--gold-ink); font-weight: 500; }
 .auth .mark { text-align: center; margin: 10px 0 22px; }
 .auth .mark .logo { width: 64px; height: 64px; margin: 0 auto 10px; background: var(--gold-ink); }
 .auth .mark h2 { font-size: 30px; margin: 0; }
-.auth .mark p { color: var(--muted); margin: 4px 0 0; letter-spacing: .6px; font-size: 11.5px; }
+.auth .mark p { color: var(--muted); margin: 6px 0 0; letter-spacing: .8px; font-size: 16px; }
+body.entrada header.top { display: none; }
+.auth .esqueci { text-align: center; margin: 12px 0 0; }
+.auth .esqueci .link-btn { min-height: 44px; padding: 0 12px; color: var(--gold-ink); font-size: 15px; }
 .code { font-family: var(--serif); font-size: 34px; letter-spacing: 8px; text-align: center; padding: 8px 0; }
 
 .overlay { position: fixed; inset: 0; background: rgba(18,26,36,.7); z-index: 20; display: flex;
@@ -1210,6 +1213,8 @@ html[data-visual="relevo"] button.danger:active { transform: scale(.94); box-sha
 html[data-visual="relevo"] button.ghost { background: transparent; color: var(--accent); box-shadow: none; min-height: 44px; border-radius: 18px; }
 html[data-visual="relevo"] button.ghost:active { transform: scale(.94); background: var(--bg); box-shadow: var(--dns); }
 html[data-visual="relevo"] button:disabled { opacity: .4; }
+html[data-visual="relevo"] .auth .esqueci .link-btn { background: none; box-shadow: none; color: var(--accent); border-radius: 0; transform: none; }
+html[data-visual="relevo"] .auth .esqueci .link-btn:active { background: none; box-shadow: none; opacity: .6; }
 /* ação principal (Relevo): trilho afundado com o texto em coral; o resto dos botões é peça saltada neutra, e o coral fica só no que é principal */
 html[data-visual="relevo"] .fab, html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost) { background: var(--bg); color: var(--accent); box-shadow: var(--dn); border-radius: 27px; min-height: 54px; font-weight: 700; }
 html[data-visual="relevo"] .fab svg { color: var(--accent); }
@@ -1447,3 +1452,10 @@ html[data-visual="relevo"][data-tema="claro"] .bar.ideal i { background: linear-
 @media (prefers-reduced-motion: reduce) {
   .bar.amber::before, .bar.red::before { animation: none; opacity: .7; transform: none; }
 }
+
+/* ---------- entrada: composição centrada na altura da tela; coral só na ação principal ---------- */
+body.entrada main { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding-top: 24px; padding-bottom: calc(40px + var(--safe-b)); }
+body.entrada .auth { width: 100%; }
+html[data-visual="relevo"] .auth .toggle button.on { color: var(--text); }
+html[data-visual="relevo"] .auth .esqueci .link-btn { color: var(--label2); font-weight: 400; }
+.auth .esqueci .link-btn { min-height: 44px; }
