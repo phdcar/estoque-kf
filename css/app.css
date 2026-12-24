@@ -1280,12 +1280,16 @@ html[data-visual="relevo"] .pill.gray { background: var(--bg); color: var(--labe
 html[data-visual="relevo"] .st.ok { color: var(--green); } html[data-visual="relevo"] .st.late { color: var(--amber); } html[data-visual="relevo"] .st.bad { color: var(--red); }
 
 /* progresso e níveis: trilho afundado, preenchimento em coral */
+/* barras de nível e progresso (Relevo): um só trilho afundado e um só acabamento para o preenchimento; só a cor muda */
+html[data-visual="relevo"] { --fill-relief: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.28); }
 html[data-visual="relevo"] .progress { background: var(--bg); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
-html[data-visual="relevo"] .progress > div { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; }
+html[data-visual="relevo"] .progress > div { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; box-shadow: var(--fill-relief); }
 html[data-visual="relevo"] .bar { background: var(--bg); box-shadow: var(--dns); height: 10px; border-radius: 5px; }
-html[data-visual="relevo"] .bar i { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; }
-html[data-visual="relevo"] .bar.red i { background: var(--red); } html[data-visual="relevo"] .bar.amber i { background: var(--amber); }
+html[data-visual="relevo"] .bar i { background: linear-gradient(100deg, var(--coralhi), var(--coral)); border-radius: 5px; box-shadow: var(--fill-relief); }
+html[data-visual="relevo"] .bar.red i { background: var(--red); }
+html[data-visual="relevo"] .bar.amber i { background: var(--amber); }
 html[data-visual="relevo"] .bar.gray i { background: var(--label3); }
+html[data-visual="relevo"] .bar.ideal i { background: linear-gradient(100deg, #A9D3F5, #7FB4E3); box-shadow: var(--fill-relief); }
 
 /* fotos e miniaturas: poço afundado */
 html[data-visual="relevo"] .thumb, html[data-visual="relevo"] .hero, html[data-visual="relevo"] .photos figure { box-shadow: var(--dns); border: 0; }
@@ -1305,6 +1309,25 @@ html[data-visual="relevo"] summary { color: var(--accent); }
 html[data-visual="relevo"] .foot { color: var(--label3); }
 html[data-visual="relevo"] table.hist td, html[data-visual="relevo"] table.hist th { border-color: var(--line); }
 html[data-visual="relevo"] table.hist th { color: var(--label2); }
+/* Relatórios (Relevo): cada linha é uma peça saltada; a barra é um trilho afundado com preenchimento azul em relevo (dado neutro, sem coral) */
+html[data-visual="relevo"] .bars { background: transparent; box-shadow: none; border: 0; padding: 0; }
+html[data-visual="relevo"] .bars .br { background: var(--bg); box-shadow: var(--ups); border-radius: 20px; padding: 14px 16px 12px; }
+html[data-visual="relevo"] .bars .br + .br { margin-top: 12px; }
+html[data-visual="relevo"] .bars .t { color: var(--text); }
+html[data-visual="relevo"] .bars .t b { color: var(--text); font-weight: 600; }
+html[data-visual="relevo"] .bars .b { height: 10px; background: var(--bg); box-shadow: var(--dns); border-radius: 5px; margin: 10px 0 8px; }
+html[data-visual="relevo"] .bars .b i { background: linear-gradient(100deg, #A9D3F5, #7FB4E3); border-radius: 5px; box-shadow: var(--fill-relief); }
+html[data-visual="relevo"] .bars small { color: var(--label2); }
+html[data-visual="relevo"] .orders { background: transparent; box-shadow: none; border: 0; padding: 0; }
+html[data-visual="relevo"] .orders .it { background: var(--bg); box-shadow: var(--ups); border-radius: 20px; padding: 14px 16px; margin-bottom: 12px; border: 0; color: var(--text); }
+html[data-visual="relevo"] .orders .it small { color: var(--label2); }
+html[data-visual="relevo"] .orders .q { color: var(--label2); }
+html[data-visual="relevo"] .orders .q.ok { color: var(--green); }
+html[data-visual="relevo"] .orders .q.gold { color: var(--amber); }
+/* histórico por dia: o nome e a justificativa legíveis nos dois Relevos; sem divisor sobrando no fim */
+html[data-visual="relevo"] table.hist.days .who-when { color: var(--text); }
+html[data-visual="relevo"] table.hist.days td { border-color: var(--line); }
+html[data-visual="relevo"] table.hist.days tr:last-child td { border-bottom: 0; }
 
 /* seletores de categoria e painéis de números: trilho afundado, peça saltada (sem o botão primário) */
 html[data-visual="relevo"] .seg { background: var(--bg); box-shadow: var(--dn); border-radius: 22px; padding: 4px; gap: 4px; margin: 14px 0 14px; }

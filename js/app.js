@@ -13,7 +13,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.20';
+export const APP_VERSION = '0.9.21';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -2085,7 +2085,7 @@ async function viewHistory() {
     </div>
     ${sv.missing ? `<a class="btn secondary block fill-prices" href="#precos" id="fill-prices">${I.money}Preencher preços (${sv.missing} faltando)</a>` : ''}
     ${ms.bySupplier.length ? `<h3>Gasto por fornecedor</h3><div class="card bars">${ms.bySupplier.map(x => `<div class="br"><div class="t"><span>${esc(x.supplier)}</span><b>${brl(x.value)}</b></div>
-      <div class="b"><i style="width:${ms.spend ? Math.max(3, Math.round(100 * x.value / ms.spend)) : 0}%"></i></div><small>${plural(x.units, 'unidade', 'unidades')}</small></div>`).join('')}</div>` : ''}
+      <div class="b"><i style="width:${ms.spend && x.value ? Math.max(3, Math.round(100 * x.value / ms.spend)) : 0}%"></i></div><small>${plural(x.units, 'unidade', 'unidades')}</small></div>`).join('')}</div>` : ''}
     ${ms.usage.length ? `<h3>Mais usados no mês</h3><div class="card bars">${ms.usage.slice(0, 10).map(u => `<div class="br"><div class="t"><span>${esc(u.name)}</span><b>${u.units} un</b></div>
       <div class="b"><i style="width:${Math.max(3, Math.round(100 * u.units / ms.usage[0].units))}%"></i></div>${u.value ? `<small>${brl(u.value)}</small>` : ''}</div>`).join('')}</div>` : ''}
     ${mOrders.length ? `<h3>Pedidos do mês</h3><div class="card orders">${mOrders.map(o => `<a class="it" href="#pedido/${o.id}"><span>${esc(o.supplier)}<small>${fmtDay(ymd(new Date(o.createdAt)))} · ${plural(o.items.length, 'item', 'itens')}</small></span><span class="q ${o.status === 'recebido' ? 'ok' : 'gold'}">${o.status === 'recebido' ? 'Recebido' : 'Em andamento'}</span></a>`).join('')}</div>` : ''}
