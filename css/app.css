@@ -1325,3 +1325,14 @@ html[data-visual="relevo"] .hold-no { width: 100%; }
 @media (prefers-reduced-motion: reduce) { html[data-visual="relevo"] .hold-yes.holding .fill { animation-duration: 1.8s; } }
 html[data-visual="relevo"] .hold-yes.holding { color: var(--sobre); }
 
+
+/* Relevo (revisão com o Ata Viva): sem sobreposições, sobretítulos cinza, alertas na mesma superfície, cartões de número em grade */
+html[data-visual="relevo"] #ver { display: none; }
+html[data-visual="relevo"] .eyebrow { color: var(--label3); }
+html[data-visual="relevo"] body.glass main .banner.red, html[data-visual="relevo"] body.glass main .banner.amber,
+html[data-visual="relevo"] body.glass main .banner.green, html[data-visual="relevo"] body.glass main .banner.lock { background: var(--bg) !important; border: 0; box-shadow: var(--ups); }
+html[data-visual="relevo"] .search-row .small-btn { width: 54px; min-height: 54px; padding: 0; border-radius: 50%; font-size: 0; gap: 0; justify-content: center; }
+html[data-visual="relevo"] .radar-card .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+html[data-visual="relevo"] .radar-card .kpi { display: flex; flex-wrap: wrap; align-items: center; background: var(--bg); box-shadow: var(--ups); border: 0; border-radius: 22px; padding: 14px 16px; min-height: 88px; grid-column: auto; }
+html[data-visual="relevo"] .radar-card .kpi b { order: 1; margin-left: auto; font-size: 30px; font-weight: 700; }
+html[data-visual="relevo"] .radar-card .kpi span { order: 2; width: 100%; margin-top: 10px; font-size: 14px; white-space: normal; }
