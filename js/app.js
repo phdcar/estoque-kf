@@ -13,7 +13,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.15';
+export const APP_VERSION = '0.9.17';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -252,6 +252,8 @@ function applyVisual(v) {
   if (v === 'atual') { delete el.dataset.visual; delete el.dataset.tema; }
   else { el.dataset.visual = 'relevo'; if (v === 'relevo-claro') el.dataset.tema = 'claro'; else delete el.dataset.tema; }
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA[v]);
+  // no iPhone a barra de status só muda ao abrir o app de novo; o índice já a define antes da primeira pintura
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', v === 'relevo-claro' ? 'default' : 'black-translucent');
 }
 applyVisual(loadVisual());
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
