@@ -2321,7 +2321,7 @@ async function viewSettings() {
     try { localStorage.setItem(VISUAL_KEY, b.dataset.v); } catch { /* sem espaço */ }
     applyVisual(b.dataset.v);
     await route();
-    if (b.dataset.v === 'relevo') playRelevoIntro();
+
   };
   $('#logout').onclick = async () => {
     const n = await cloud.countPending();
