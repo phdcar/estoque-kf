@@ -296,12 +296,17 @@ function go(hash) {
   else location.hash = hash;
 }
 
+// telas de entrada (entrar, criar conta, nova senha): sem cabeçalho e sem abas; a marca aparece só no centro
+let recuperando = false; // o celular abriu pelo link "Esqueci a Senha" e falta criar a senha nova
+let avisoInicial = '';
+
 function renderChrome(r) {
-  $('#who').innerHTML = S.profile
-    ? `${esc(S.profile.name)} · <span class="role">${roleName(S.profile.role)}</span><br><span id="sync"></span>` : '';
+  const entrada = recuperando || !S.profile;
+  document.body.classList.toggle('entrada', entrada);
+  $('#who').innerHTML = entrada ? '' : `${esc(S.profile.name)} · <span class="role">${roleName(S.profile.role)}</span><br><span id="sync"></span>`;
   renderSyncBadge();
   const tabs = $('#tabs');
-  if (!S.profile) { tabs.classList.add('hidden'); document.body.classList.remove('has-tabs'); return; }
+  if (entrada) { tabs.classList.add('hidden'); document.body.classList.remove('has-tabs'); return; }
   tabs.classList.remove('hidden'); document.body.classList.add('has-tabs');
   const lk = locked();
   const alerts = S.products.filter(isLow).length;
@@ -331,7 +336,13 @@ function render() {
 async function doRender() {
   await load();
   let r = route();
-  if (!S.profile) { renderChrome(r); return viewSetup(); }
+  if (recuperando) { renderChrome(r); return viewNovaSenha(); }
+  if (!S.profile) {
+    renderChrome(r);
+    const aviso = avisoInicial;
+    avisoInicial = '';
+    return viewSetup('entrar', aviso);
+  }
   // bloqueio: nos dias de conferência o funcionário só acessa a tela de conferência
   if (locked() && r.name !== 'conferencia') {
     history_replace('#conferencia');
@@ -439,6 +450,7 @@ function viewSetup(mode = 'entrar', info = '') {
         <input id="pw" type="password" autocomplete="current-password" required>
         <div id="err" class="banner red hidden" style="margin:14px 0 0"></div>
         <p style="margin-top:16px"><button class="block" type="submit" id="go">Entrar</button></p>
+        <p class="esqueci"><button class="link-btn" type="button" id="esq">Esqueci a Senha</button></p>
       </form>`;
   } else if (mode === 'criar') {
     body = `
@@ -474,7 +486,20 @@ function viewSetup(mode = 'entrar', info = '') {
   main().innerHTML = `<div class="auth">${mode === 'entrar-clinica' ? '' : mark}${body}</div>`;
   if (mode === 'entrar-clinica') $('#out').onclick = async () => { await cloud.signOut(); viewSetup(); };
   $$('.toggle button').forEach(b => { b.onclick = () => viewSetup(b.dataset.m); });
-  const showErr = m => { const el = $('#err'); el.textContent = m; el.classList.toggle('hidden', !m); };
+  // aviso no lugar do erro: vermelho para falha, verde para "pronto, confira seu e-mail"
+  const avisa = (m, ok = false) => { const el = $('#err'); el.textContent = m; el.className = `banner ${ok ? 'green' : 'red'}${m ? '' : ' hidden'}`; el.style.margin = '14px 0 0'; };
+  const showErr = m => avisa(m);
+  if (mode === 'entrar') $('#esq').onclick = async () => {
+    const em = $('#em').value.trim();
+    if (!em) return avisa('Digite seu e-mail acima para receber o link.');
+    const btn = $('#esq');
+    btn.disabled = true;
+    try {
+      await cloud.enviarRecuperacao(em);
+      avisa('Se este e-mail estiver cadastrado, enviamos um link para criar uma nova senha. Confira também a caixa de spam.', true);
+    } catch (err) { avisa(cloud.errorText(err)); }
+    finally { btn.disabled = false; }
+  };
   $('#f').onsubmit = async e => {
     e.preventDefault();
     showErr('');
@@ -500,6 +525,43 @@ function viewSetup(mode = 'entrar', info = '') {
     } catch (err) {
       // conta criada, mas o código da clínica estava errado: pede só o código de novo
       if (created) return viewSetup('entrar-clinica', cloud.errorText(err));
+      showErr(cloud.errorText(err));
+    } finally { if (document.body.contains(btn)) btn.disabled = false; }
+  };
+}
+
+// tela aberta pelo link do e-mail "Esqueci a Senha": cria a senha nova e entra
+function viewNovaSenha() {
+  const mark = `<div class="mark"><div class="logo"></div><h2>Clínica KF</h2><p>Gestão de Estoque</p></div>`;
+  main().innerHTML = `<div class="auth">${mark}
+    <h2 style="text-align:center;margin-bottom:14px">Criar Nova Senha</h2>
+    <form id="f" autocomplete="off" class="card">
+      <label for="pw" style="margin-top:0">Nova senha</label>
+      <input id="pw" type="password" autocomplete="new-password" minlength="6" required>
+      <label for="pw2">Repita a nova senha</label>
+      <input id="pw2" type="password" autocomplete="new-password" minlength="6" required>
+      <div class="hint">Mínimo de 6 caracteres.</div>
+      <div id="err" class="banner red hidden" style="margin:14px 0 0"></div>
+      <p style="margin-top:16px"><button class="block" type="submit" id="go">Salvar Senha</button></p>
+      <p><button class="block secondary" type="button" id="out">Cancelar</button></p>
+    </form></div>`;
+  const showErr = m => { const el = $('#err'); el.textContent = m; el.classList.toggle('hidden', !m); };
+  $('#out').onclick = async () => { recuperando = false; await cloud.signOut(); viewSetup(); };
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const a = $('#pw').value;
+    if (a !== $('#pw2').value) return showErr('As senhas não são iguais.');
+    showErr('');
+    const btn = $('#go');
+    btn.disabled = true;
+    try {
+      await cloud.novaSenha(a);
+      recuperando = false;
+      const m = await cloud.myMembership();
+      if (!m) return viewSetup('entrar-clinica');
+      toast('Senha nova salva.');
+      return await finishLogin(m);
+    } catch (err) {
       showErr(cloud.errorText(err));
     } finally { if (document.body.contains(btn)) btn.disabled = false; }
   };
@@ -2442,6 +2504,8 @@ if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 // usado pelos testes automáticos para esperar a tela terminar de desenhar
 window.__app = { render, S, idle: () => rendering.then(() => oqQueue), cloud };
 (async () => {
+  // link do e-mail "Esqueci a Senha": guarda a sessão de recuperação antes de desenhar a tela
+  try { recuperando = await cloud.abrirLinkRecuperacao(); } catch { avisoInicial = 'Este link expirou ou já foi usado. Peça um novo em Esqueci a Senha.'; }
   if (await db.get('settings', 'profile')) cloud.startAuto();
   render();
 })();

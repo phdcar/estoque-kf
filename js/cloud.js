@@ -34,7 +34,8 @@ const msg = e => {
   if (/Unable to validate email|invalid format|Email address .* is invalid/i.test(m)) return 'E-mail inválido.';
   if (/Email not confirmed/i.test(m)) return 'Confirme o e-mail (veja sua caixa de entrada) e tente de novo.';
   if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sem conexão com a internet.';
-  if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+  if (/rate limit|for security purposes/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+  if (/should be different/i.test(m)) return 'A nova senha precisa ser diferente da anterior.';
   return m;
 };
 export const errorText = msg;
@@ -71,6 +72,32 @@ export async function signOut() {
   stopAuto();
   try { await sb().auth.signOut(); } catch { /* sem internet: apaga a sessão local mesmo assim */ }
   try { localStorage.removeItem('kf-estoque-auth'); } catch { /* ignore */ }
+}
+
+// ---------- esqueci a senha ----------
+// Envia o e-mail com o link. Por segurança, o servidor responde igual com ou sem cadastro.
+export async function enviarRecuperacao(email) {
+  const { error } = await sb().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) throw new Error(msg(error));
+}
+
+// Quando o celular abre pelo link do e-mail, o servidor devolve a sessão no endereço (#...).
+// Retorna true se era um link de recuperação válido; lança erro se o link venceu ou já foi usado.
+export async function abrirLinkRecuperacao() {
+  if (!configured()) return false;
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('error_code') === 'otp_expired') { limparEndereco(); throw new Error('link vencido'); }
+  if (h.get('type') !== 'recovery' || !h.get('access_token')) return false;
+  limparEndereco();
+  const { error } = await sb().auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') });
+  if (error) throw new Error(msg(error));
+  return true;
+}
+const limparEndereco = () => history.replaceState(null, '', location.pathname + location.search);
+
+export async function novaSenha(password) {
+  const { error } = await sb().auth.updateUser({ password });
+  if (error) throw new Error(msg(error));
 }
 
 export async function members() {
