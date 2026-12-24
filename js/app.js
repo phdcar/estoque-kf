@@ -242,10 +242,17 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
   .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------- navegação ----------
-// visual do app: 'atual' (padrão, sem mudança) ou 'relevo' (neumórfico). Guardado no aparelho.
+// visual do app: 'atual' (padrão, sem mudança), 'relevo' (neumórfico escuro) ou 'relevo-claro' (o mesmo neumórfico, claro). Guardado no aparelho.
 const VISUAL_KEY = 'kf-visual';
-function loadVisual() { try { return localStorage.getItem(VISUAL_KEY) === 'relevo' ? 'relevo' : 'atual'; } catch { return 'atual'; } }
-function applyVisual(v) { if (v === 'relevo') document.documentElement.dataset.visual = 'relevo'; else delete document.documentElement.dataset.visual; }
+const VISUAIS = ['atual', 'relevo', 'relevo-claro'];
+const COR_TEMA = { atual: '#121A24', relevo: '#1A1E1C', 'relevo-claro': '#E2E9E5' };
+function loadVisual() { try { const v = localStorage.getItem(VISUAL_KEY); return VISUAIS.includes(v) ? v : 'atual'; } catch { return 'atual'; } }
+function applyVisual(v) {
+  const el = document.documentElement;
+  if (v === 'atual') { delete el.dataset.visual; delete el.dataset.tema; }
+  else { el.dataset.visual = 'relevo'; if (v === 'relevo-claro') el.dataset.tema = 'claro'; else delete el.dataset.tema; }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA[v]);
+}
 applyVisual(loadVisual());
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
 function askConfirm(msg) {
@@ -2189,6 +2196,7 @@ async function viewSettings() {
       <div class="toggle" id="visual" role="group" aria-label="Visual do app">
         <button type="button" data-v="atual" class="${loadVisual() === 'atual' ? 'on' : ''}" aria-pressed="${loadVisual() === 'atual'}">Atual</button>
         <button type="button" data-v="relevo" class="${loadVisual() === 'relevo' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo'}">Relevo</button>
+        <button type="button" data-v="relevo-claro" class="${loadVisual() === 'relevo-claro' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo-claro'}">Relevo claro</button>
       </div>
     </div>
     <div class="card">
