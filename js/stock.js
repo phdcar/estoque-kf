@@ -20,6 +20,8 @@ export function level(p) {
 
 // abaixo do mínimo (regra combinada: quantidade < mínimo)
 export const isLow = p => Number(p.quantity) < Number(p.min);
+// no mínimo ou abaixo (versão 0.9.18): entra no pedido sugerido; o alerta vermelho segue só para "abaixo"
+export const atOrBelowMin = p => Number(p.min) >= 1 && Number(p.quantity) <= Number(p.min);
 export const isAlert = p => ['esgotado', 'critico'].includes(level(p));
 
 // campos obrigatórios que faltam
@@ -53,13 +55,15 @@ export function shoppingList(products, { forecast = () => null, horizon = FORECA
     const s = String(p.supplier || '').trim() || 'Sem fornecedor';
     const L = Number(lead(s)) || 0;
     const h = Math.max(horizon, L + LEAD_MARGIN);
-    const soon = f && f.days != null && f.days <= h && !(Number(p.min) >= 1 && isLow(p));
-    if (!isLow(p) && !soon) continue;
+    // no mínimo ou abaixo dele (versão 0.9.18): entra no pedido, mesmo sem previsão de uso
+    const atMin = atOrBelowMin(p);
+    const soon = f && f.days != null && f.days <= h && !atMin;
+    if (!atMin && !soon) continue;
     const byUse = f && f.perDay > 0 ? Math.ceil(f.perDay * (cover + L)) - Number(p.quantity) : 0;
     const qty = Math.max(1, buy(p), byUse);
     if (!groups.has(s)) groups.set(s, []);
     groups.get(s).push({ id: p.id, name: p.name, quantity: Number(p.quantity), min: Number(p.min), ideal: Number(p.ideal) || null,
-      need: qty, days: f ? f.days : null, perDay: f ? f.perDay : null, reason: isLow(p) ? 'baixo' : 'previsao' });
+      need: qty, days: f ? f.days : null, perDay: f ? f.perDay : null, reason: atMin ? 'baixo' : 'previsao' });
   }
   const cmp = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
   return [...groups.entries()]

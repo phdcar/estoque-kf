@@ -147,3 +147,14 @@ test('pedido sugerido com prazo do fornecedor: entra antes e cobre a espera', ()
   assert.equal(l.length, 1);
   assert.equal(l[0].items[0].need, 30 + 10 - 10);                                         // 30 dias + 10 de espera − estoque
 });
+
+test('no mínimo entra no pedido sugerido; abaixo do mínimo segue como alerta (versão 0.9.18)', async () => {
+  const { shoppingList: sl, isLow: low, level: lv } = await import('../../js/stock.js');
+  const atMin = { id: 'a', name: 'Gorro', quantity: 1, min: 1, ideal: 1, supplier: 'Cremer' };
+  const below = { id: 'b', name: 'Luva', quantity: 0, min: 2, ideal: null, supplier: 'Cremer' };
+  const ok = { id: 'c', name: 'Gaze', quantity: 5, min: 2, ideal: null, supplier: 'Cremer' };
+  const list = sl([atMin, below, ok]);
+  assert.deepEqual(list[0].items.map(i => i.name).sort(), ['Gorro', 'Luva']);
+  assert.equal(low(atMin), false);       // "No Limite" não vira alerta vermelho
+  assert.equal(lv(atMin), 'atencao');
+});
