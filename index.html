@@ -19,6 +19,7 @@
     // o visual salvo vale antes da primeira pintura (sem piscar o Atual); cor da barra de status acompanha
     try {
       var v = localStorage.getItem('kf-visual'), h = document.documentElement;
+      if (v === null) v = 'relevo'; // quem ainda não escolheu vê o Relevo; quem escolheu o Atual continua no Atual
       if (v === 'relevo' || v === 'relevo-claro') { h.dataset.visual = 'relevo'; if (v === 'relevo-claro') h.dataset.tema = 'claro'; }
       var t = document.querySelector('meta[name="theme-color"]'), s = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
       if (t) t.content = v === 'relevo-claro' ? '#E2E9E5' : v === 'relevo' ? '#1A1E1C' : '#121A24';

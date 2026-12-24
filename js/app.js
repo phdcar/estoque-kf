@@ -242,11 +242,11 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
   .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------- navegação ----------
-// visual do app: 'atual' (padrão, sem mudança), 'relevo' (neumórfico escuro) ou 'relevo-claro' (o mesmo neumórfico, claro). Guardado no aparelho.
+// visual do app: 'relevo' (padrão para quem ainda não escolheu), 'atual' (o visual clássico) ou 'relevo-claro' (o mesmo neumórfico, claro). Guardado no aparelho.
 const VISUAL_KEY = 'kf-visual';
 const VISUAIS = ['atual', 'relevo', 'relevo-claro'];
 const COR_TEMA = { atual: '#121A24', relevo: '#1A1E1C', 'relevo-claro': '#E2E9E5' };
-function loadVisual() { try { const v = localStorage.getItem(VISUAL_KEY); return VISUAIS.includes(v) ? v : 'atual'; } catch { return 'atual'; } }
+function loadVisual() { try { const v = localStorage.getItem(VISUAL_KEY); return VISUAIS.includes(v) ? v : 'relevo'; } catch { return 'relevo'; } }
 // a pílula do seletor de visual desliza até o botão escolhido (instant: sem animação, ao abrir a tela)
 function moveVisualPill(b, instant) {
   const pill = document.querySelector('#visual .vis-pill');

@@ -38,8 +38,8 @@ async function device(label) {
   await fake.attach(ctx);
   // o relógio é conferido só no passo próprio (hora de teste muda o relógio do celular); por isso a tolerância começa infinita
   await ctx.addInitScript(url => { window.__KF_CONFIG = { url, key: 'chave-anon-de-teste', realtime: false, pollSeconds: 3, clockToleranceMs: Infinity }; }, FAKE_URL);
-  // KF_VISUAL=relevo roda toda a bateria com o visual Relevo ligado (padrão: Atual)
-  if (process.env.KF_VISUAL) await ctx.addInitScript(v => { try { localStorage.setItem('kf-visual', v); } catch { /* ignore */ } }, process.env.KF_VISUAL);
+  // KF_VISUAL=relevo roda toda a bateria com o visual Relevo ligado; sem a variável, a bateria roda no Atual (os testes de cor são do Atual)
+  await ctx.addInitScript(v => { try { localStorage.setItem('kf-visual', v); } catch { /* ignore */ } }, process.env.KF_VISUAL || 'atual');
   // no Relevo a confirmação é "segurar para confirmar": o teste segura o botão sozinho e guarda o aviso em __askLog
   if (process.env.KF_VISUAL) await ctx.addInitScript(() => {
     window.__askLog = [];
