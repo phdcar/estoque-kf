@@ -1414,3 +1414,10 @@ html[data-visual="relevo"]:not([data-tema="claro"]) .add-btn { color: var(--cora
 html[data-visual="relevo"] .row > button { white-space: nowrap; font-size: 14px; }
 html[data-visual="relevo"] .big-img, html[data-visual="relevo"] .thumb.ill img { mix-blend-mode: multiply; }
 html[data-visual="relevo"]:not([data-tema="claro"]) .add-btn { color: var(--coral) !important; }
+/* 3ª rodada, correções finais: desenho e miniaturas sem fundo branco, linha solta removida, quantidade abaixo do mínimo em vermelho */
+html[data-visual="relevo"] .hero img, html[data-visual="relevo"] img.thumb { background: transparent !important; }
+html[data-visual="relevo"]:not([data-tema="claro"]) .hero, html[data-visual="relevo"]:not([data-tema="claro"]) .thumb.ill, html[data-visual="relevo"]:not([data-tema="claro"]) img.thumb { background: #D3D7D1 !important; }
+html[data-visual="relevo"] li.prod .qty { border-top: 0 !important; }
+html[data-visual="relevo"] li.prod.low .qty .n { color: var(--red) !important; }
+html[data-visual="relevo"]:not([data-tema="claro"]) li.prod.low .qty .n { color: #F4B1A9 !important; }
+html[data-visual="relevo"] li.prod .level { border-top: 0 !important; }
