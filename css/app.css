@@ -1116,6 +1116,33 @@ html[data-visual="relevo"] {
   --shadow: var(--up);
   color-scheme: dark;
 }
+
+/* Relevo claro: a mesma peça neumórfica sobre o verde-acinzentado claro (especificação do Ata Viva).
+   Vale por cima do Relevo escuro: só troca as cores; formas, sombras e posições são as mesmas. */
+html[data-visual="relevo"][data-tema="claro"] {
+  --bg: #E2E9E5; --cell: #E2E9E5; --cell2: #D6DFDA;
+  --card: #E2E9E5; --card-solid: #E2E9E5; --nuit: #E2E9E5; --nuit-2: #E2E9E5;
+  --text: #18201D; --ivory: #18201D; --label: #18201D; --label2: #46524C; --label3: #55625B;
+  --muted: #46524C; --mute: #46524C; --taupe: #55625B;
+  --line: rgba(70,90,80,.17); --hair: rgba(70,90,80,.17); --sep: rgba(70,90,80,.17);
+  --fill: rgba(74,96,85,.13); --fill2: rgba(74,96,85,.24);
+  --gold: #A83413; --gold-ink: #A83413; --gold-hi: #C2441F; --gold-soft: rgba(168,52,19,.10); --accent: #A83413;
+  --coral: #F2704A; --coralhi: #FFA685; --sobre: #18201D;
+  --green: #2F5D4A; --orange: #8A4B12; --amber: #8A4B12; --red: #B3261E; --rose: #B3261E;
+  --red-bg: rgba(179,38,30,.09); --red-line: rgba(179,38,30,.45);
+  --amber-bg: rgba(138,75,18,.10); --amber-line: rgba(138,75,18,.40);
+  --green-bg: rgba(47,93,74,.10); --green-line: rgba(47,93,74,.35);
+  --ill-accent: #A83413;
+  --lz: rgba(255,255,255,.95); --sm: rgba(104,124,114,.44);
+  --up: -7px -7px 16px var(--lz), 8px 10px 20px var(--sm);
+  --ups: -4px -4px 9px var(--lz), 4px 5px 11px var(--sm);
+  --dn: inset 5px 6px 11px rgba(104,124,114,.4), inset -5px -5px 10px rgba(255,255,255,.9);
+  --dns: inset 3px 3px 6px rgba(104,124,114,.38), inset -3px -3px 6px rgba(255,255,255,.88);
+  color-scheme: light;
+}
+/* sobreposições com véu: o do escuro era fixo e ficaria escuro sobre o claro */
+html[data-visual="relevo"][data-tema="claro"] .overlay { background: rgba(226,233,229,.86); }
+html[data-visual="relevo"][data-tema="claro"] .hold-ov { background: rgba(226,233,229,.88); }
 html[data-visual="relevo"], html[data-visual="relevo"] body { background: var(--bg); color: var(--text); font: 400 17px/1.35 var(--sans); letter-spacing: -.022em; }
 html[data-visual="relevo"] #bg { display: none; }
 html[data-visual="relevo"] .orn { display: none; }
@@ -1153,6 +1180,18 @@ html[data-visual="relevo"] .card { padding: 16px; margin-bottom: 18px; }
 html[data-visual="relevo"] li.prod.low, html[data-visual="relevo"] li.prod.warn, html[data-visual="relevo"] li.count-item.done { border: 0; background: var(--bg); }
 html[data-visual="relevo"] li.prod { border-radius: 24px; padding: 14px 16px; margin-bottom: 12px; }
 html[data-visual="relevo"] .radar-card { background: var(--bg); color: var(--text); }
+/* Relevo: sem tapeçaria azul nem brilho de vidro; fundo liso da mesma cor dos cartões, só a sombra separa */
+html[data-visual="relevo"] .face-tap, html[data-visual="relevo"] .radar-card::before, html[data-visual="relevo"] .radar-card::after { display: none; }
+html[data-visual="relevo"] .radar-card { border: 0; box-shadow: var(--up); }
+/* mostrador do radar: disco afundado na mesma cor do fundo, com o traço da varredura em coral */
+html[data-visual="relevo"] .radar svg { filter: none; }
+html[data-visual="relevo"] .radar svg circle[r="72"] { fill: var(--cell2); stroke: var(--sep); }
+html[data-visual="relevo"] .since { background: var(--bg); box-shadow: var(--up); border: 0; }
+html[data-visual="relevo"] #visual button { white-space: nowrap; font-size: 15px; }
+html[data-visual="relevo"] .radar svg circle[stroke] { stroke: var(--sep); }
+html[data-visual="relevo"] .radar svg .sweep path:first-child { display: none; }
+html[data-visual="relevo"] .radar svg .sweep path:last-child { stroke: var(--accent); }
+html[data-visual="relevo"] .radar .ctr b { text-shadow: none; }
 html[data-visual="relevo"] .kpi span { color: var(--label2); }
 html[data-visual="relevo"] .card.empty, html[data-visual="relevo"] .empty { color: var(--label2); }
 html[data-visual="relevo"] .hint, html[data-visual="relevo"] .small.muted { color: var(--label2); }
