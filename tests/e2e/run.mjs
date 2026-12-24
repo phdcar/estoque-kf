@@ -69,7 +69,8 @@ async function waitHash(page, prefix) {
   await page.waitForFunction(p => location.hash.startsWith(p), prefix);
   await page.evaluate(() => window.__app.idle());
 }
-const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
+// espera a animação de entrada (fade-up) terminar antes de cada captura numerada, senão sai tela apagada
+const shot = async (page, name) => { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 // espera a sincronização terminar
 const synced = page => page.evaluate(async () => { await window.__app.cloud.requestSync(); await window.__app.idle(); return window.__app.cloud.state; });
 async function signup(page, { name, email, code }) {
@@ -181,6 +182,7 @@ try {
     await page.fill('#mn', '0');
     await page.click('#save');
     assert.match(await page.textContent('#err'), /mínimo/);
+    await page.waitForTimeout(500); await shot(page, 'erro-formulario-minimo');
     await page.fill('#mn', '1');
     await page.click('#save');
     assert.match(await page.textContent('#err'), /validade ou marque ND/);
@@ -735,6 +737,9 @@ try {
     assert.match(t, /Gasto no mês\s*R\$\s*125,00/);
     assert.match(t, /Perdas \(vencidos\)\s*R\$\s*\d/);
     assert.match(t, /Gasto por fornecedor/);
+    // espera a transição de entrada (fade-up) terminar, senão a captura sai com o cabeçalho ainda apagado
+    // o aviso de teste ("Código ligado…") some sozinho em poucos segundos; espera antes da captura
+    await op.waitForTimeout(4500);
     await op.screenshot({ path: path.join(SHOTS, '18-relatorios.png'), fullPage: true });
     // tocar de novo na aba atual volta ao topo
     await op.evaluate(() => window.scrollTo(0, 900));
