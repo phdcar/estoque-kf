@@ -563,6 +563,8 @@ function prodRow(p) {
   const l = level(p);
   const [label, tone] = LEVEL[l];
   const low = isLow(p);
+  // produto "Em Dia" (acima do mínimo): barra azul parada, sem pulso
+  const emDia = l === 'ok';
   const miss = missing(p);
   const pct = Number(p.min) >= 1 ? Math.min(100, Math.round(100 * p.quantity / (p.min * 2))) : 0;
   const meta = [p.supplier ? esc(p.supplier) : '', p.category ? esc(p.category) : ''].filter(Boolean).join(' · ');
@@ -574,7 +576,7 @@ function prodRow(p) {
         <a class="name" href="#produto/${p.id}">${esc(p.name)}</a>
         <div class="meta">${meta}${miss.length ? `${meta ? ' · ' : ''}<span class="miss">Falta: ${miss.join(', ')}</span>` : ''}</div>
         <div class="level"><span class="pill ${tone}">${label}</span>${expPill(p)}${fcPill(p)}
-          ${Number(p.min) >= 1 ? `<span class="bar ${tone}" title="${p.quantity} de ${p.min}"><i style="width:${pct}%"></i></span>` : ''}</div>
+          ${Number(p.min) >= 1 ? `<span class="bar ${emDia ? 'ideal' : tone}" title="${p.quantity} de ${p.min}"><i style="width:${pct}%"></i></span>` : ''}</div>
       </div>
       <div class="qty">
         <button class="secondary" data-act="dec" aria-label="Diminuir ${esc(p.name)}">−</button>
