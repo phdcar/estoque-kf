@@ -692,8 +692,9 @@ async function viewDashboard() {
   const waHref = g => supWa(g.supplier, orderText(g.supplier, picked(g).map(i => i.pick.cx
     ? { qty: `${i.pick.q} cx`, name: `${i.name} (caixa com ${i.pick.box})` } : { qty: i.pick.q, name: i.name }), now()));
   const months = expiriesByMonth(S.products, now(), 6);
-  const h = now().getHours();
-  const hello = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  // a saudação segue o mesmo período do sobretítulo (noite, amanhecer, manhã, meio-dia, tarde, pôr do sol)
+  const per = skyState(now()).name;
+  const hello = per === 'noite' ? 'Boa noite' : per === 'amanhecer' || per === 'manha' || (per === 'meiodia' && now().getHours() < 12) ? 'Bom dia' : 'Boa tarde';
   const today = now().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const todayCap = today.charAt(0).toUpperCase() + today.slice(1);
   main().innerHTML = `
