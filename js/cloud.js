@@ -474,8 +474,13 @@ const pushFn = body => fetch(`${CONFIG.url}/functions/v1/kf-push`, {
 export async function pushKey() { return (await pushFn({ acao: 'chave' })).chave; }
 export async function pushSave(sub) {
   const j = sub.toJSON();
-  const { error } = await sb().from('kf_push_inscricoes').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' });
-  if (error) throw new Error(msg(error));
+  // 0.9.18: a inscrição fica com o usuário que está ativando (mesmo que o celular tenha sido de outra conta)
+  const { error } = await sb().rpc('kf_push_inscrever', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (!error) return;
+  // banco ainda sem a migração 0.9.18: grava do jeito antigo
+  if (!/kf_push_inscrever|PGRST202|does not exist/i.test(msg(error))) throw new Error(msg(error));
+  const { error: e2 } = await sb().from('kf_push_inscricoes').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' });
+  if (e2) throw new Error(msg(e2));
 }
 // dono: quantos celulares de cada pessoa estão com avisos ligados (Map user_id -> n)
 export async function pushSummary() {

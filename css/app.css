@@ -789,6 +789,9 @@ h3 .h-n { font-family: var(--sans); font-size: 14px; margin-left: 4px; }
 .push-card { border: 1px solid rgba(205,178,126,.35); }
 .push-card h4 { color: var(--gold-ink, #CDB27E); }
 .ok-ink { color: var(--green); }
+/* estado dos avisos em Ajustes quando já estão ativos neste celular: ponto verde + texto */
+.push-state { color: var(--green); font-weight: 600; }
+.push-state::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: currentColor; margin-right: 9px; vertical-align: 1px; }
 .ct-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .photo-sheet { position: fixed; inset: 0; z-index: 30; background: rgba(8,12,18,.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   display: flex; align-items: flex-end; justify-content: center; }
@@ -804,7 +807,9 @@ h3 .h-n { font-family: var(--sans); font-size: 14px; margin-left: 4px; }
 .photo-count { margin: 8px 0 14px; }
 .photo-count h4 { color: var(--gold-ink, #CDB27E); }
 .pc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.pc-btns .small-btn { flex: 1 1 140px; }
+/* os dois botões da contagem por foto ocupam a largura toda, um sobre o outro: "Escolher do Álbum" não quebra em duas linhas */
+.pc-btns { flex-direction: column; }
+.pc-btns .small-btn { width: 100%; white-space: nowrap; }
 
 /* ---------- Liquid Glass (v0.9.4): vidro translúcido no estilo Apple, em todas as telas ----------
    Ativado pela classe "glass" no <body>. Camadas: fundo desfocado e saturado (backdrop-filter, só nas
@@ -1230,6 +1235,13 @@ html[data-visual="relevo"] input[type=search] { border-radius: 23px; min-height:
 html[data-visual="relevo"] input::placeholder { color: var(--label3); }
 html[data-visual="relevo"] input:focus { outline: none; box-shadow: var(--dn), 0 0 0 2px var(--coral); }
 html[data-visual="relevo"] label { color: var(--label2); font-weight: 600; font-size: 14px; }
+/* ND (sem validade): peça saltada; marcada fica afundada. Ícone do calendário mais discreto nos dois Relevos */
+html[data-visual="relevo"] label.nd { background: var(--bg); box-shadow: var(--ups); border: 0; border-radius: 18px; }
+html[data-visual="relevo"] label.nd span { color: var(--label2); }
+html[data-visual="relevo"] label.nd small { color: var(--label3); }
+html[data-visual="relevo"] label.nd:has(input:checked) { background: var(--bg); box-shadow: var(--dn); }
+html[data-visual="relevo"] label.nd:has(input:checked) span { color: var(--text); }
+html[data-visual="relevo"][data-tema="claro"] input[type=date]::-webkit-calendar-picker-indicator { filter: brightness(.35); opacity: .75; }
 html[data-visual="relevo"] .search svg { color: var(--label3); }
 
 /* chips e seletor segmentado: trilho afundado, peça saltada */
@@ -1300,15 +1312,25 @@ html[data-visual="relevo"] .seg-b { background: transparent; color: var(--label2
 html[data-visual="relevo"] .seg-b.on { background: var(--bg); color: var(--accent); box-shadow: var(--ups); }
 html[data-visual="relevo"] .seg-b:active { transform: scale(.94); box-shadow: var(--dns); }
 html[data-visual="relevo"] .stat { background: var(--bg); color: var(--text); box-shadow: var(--dn); border: 0; border-radius: 18px; padding: 10px 12px; min-height: 66px; }
-html[data-visual="relevo"] .stat.on { background: var(--bg); box-shadow: var(--ups); border: 0; }
+/* filtro escolhido: fica afundado (como o trilho do seletor) e o nome e o número ganham o coral; o resto segue neutro */
+html[data-visual="relevo"] .stat.on { background: var(--bg); box-shadow: var(--dn); border: 0; }
 html[data-visual="relevo"] .stat:active { transform: scale(.97); box-shadow: var(--dns); }
 html[data-visual="relevo"] .stat span { color: var(--label2); }
-html[data-visual="relevo"] .stat.on span { color: var(--text); }
+html[data-visual="relevo"] .stat.on span { color: var(--accent); }
+html[data-visual="relevo"] .stat.on b { color: var(--accent); }
 html[data-visual="relevo"] .stat b { color: var(--text); }
 html[data-visual="relevo"] .stat.red b { color: var(--red); }
 html[data-visual="relevo"] .stat.amber b { color: var(--amber); }
 html[data-visual="relevo"] .stat.zero b { color: var(--label3); }
 html[data-visual="relevo"] .stat.zero span { color: var(--label3); }
+/* ação fixa de baixo (Relevo): o fundo cobre a lista que passa por trás, para o botão desabilitado não deixar o texto aparecer */
+html[data-visual="relevo"] .sticky-bottom { background: var(--bg); padding: 6px 0 4px; }
+/* transição suave no topo da área fixa: a lista some aos poucos, sem corte seco */
+html[data-visual="relevo"] .sticky-bottom::before { content: ''; position: absolute; left: 0; right: 0; top: -16px; height: 16px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0,0,0,0), var(--bg)); }
+/* desabilitado: peça afundada, texto apagado mas legível (sem o coral transparente) */
+html[data-visual="relevo"] .sticky-bottom button.block:not(.secondary):not(.danger):not(.ghost):disabled { opacity: 1; color: var(--label2); background: var(--bg); box-shadow: var(--dn); }
+html[data-visual="relevo"] .stat.on.zero span, html[data-visual="relevo"] .stat.on.zero b { color: var(--accent); }
 
 /* Relevo não usa os reflexos de vidro do tema noite: cartões, botões e chips ficam lisos, só com sombra */
 html[data-visual="relevo"] body.glass :is(li.prod, .card, .kcard, .facts, li.count-item, .banner, .chip, .qty button, .toggle, .thumb.ill, .search, .fab, .btn, button, .since)::before,
