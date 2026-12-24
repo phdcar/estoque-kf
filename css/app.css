@@ -1324,7 +1324,12 @@ html[data-visual="relevo"] .stat.amber b { color: var(--amber); }
 html[data-visual="relevo"] .stat.zero b { color: var(--label3); }
 html[data-visual="relevo"] .stat.zero span { color: var(--label3); }
 /* ação fixa de baixo (Relevo): o fundo cobre a lista que passa por trás, para o botão desabilitado não deixar o texto aparecer */
-html[data-visual="relevo"] .sticky-bottom { background: var(--bg); padding-top: 14px; padding-bottom: 4px; }
+html[data-visual="relevo"] .sticky-bottom { background: var(--bg); margin: 0 -18px; padding: 14px 18px 4px; }
+/* transição suave no topo da área fixa: a lista some aos poucos, sem corte seco */
+html[data-visual="relevo"] .sticky-bottom::before { content: ''; position: absolute; left: -18px; right: -18px; top: -56px; height: 56px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0,0,0,0), var(--bg)); }
+/* desabilitado: peça afundada, texto apagado mas legível (sem o coral transparente) */
+html[data-visual="relevo"] .sticky-bottom button.block:not(.secondary):not(.danger):not(.ghost):disabled { opacity: 1; color: var(--label2); background: var(--bg); box-shadow: var(--dn); }
 html[data-visual="relevo"] .stat.on.zero span, html[data-visual="relevo"] .stat.on.zero b { color: var(--accent); }
 
 /* Relevo não usa os reflexos de vidro do tema noite: cartões, botões e chips ficam lisos, só com sombra */

@@ -2374,7 +2374,13 @@ async function viewSettings() {
   try {
     const list = await cloud.members();
     const phones = await cloud.pushSummary().catch(() => null);
-    const pushTxt = id => { if (!phones) return ''; const n = phones.get(id) || 0; return `<br><span class="${n ? 'ok-ink' : 'muted'}">${n ? `Avisos ligados em ${plural(n, 'celular', 'celulares')}` : 'Avisos desligados'}</span>`; };
+    // a linha de quem está usando este celular segue o que o celular mostra (avisos liberados aqui); as outras vêm do banco
+    const pushTxt = id => {
+      if (!phones) return '';
+      const n = phones.get(id) || 0;
+      if (id === S.profile?.userId && pushIsOn()) return '<br><span class="ok-ink">Avisos ligados neste celular</span>';
+      return `<br><span class="${n ? 'ok-ink' : 'muted'}">${n ? `Avisos ligados em ${plural(n, 'celular', 'celulares')}` : 'Avisos desligados'}</span>`;
+    };
     $('#members').innerHTML = list.map(m => `
       <div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)">
         <div><b style="color:var(--text);font-weight:500">${esc(m.nome)}</b> <span>(${m.papel === 'dono' ? 'dono' : 'funcionário'})</span>${pushTxt(m.user_id)}</div>
