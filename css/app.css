@@ -1546,3 +1546,6 @@ html[data-visual="relevo"] body::after { display: none; }
 html[data-visual="relevo"] .sp-h b { color: var(--text); }
 /* a sugestão da busca cobre os cartões de baixo sem deixar o texto aparecer através dela */
 html[data-visual="relevo"] .suggest { background: var(--bg); box-shadow: var(--ups); }
+/* consumo e previsão sem consumo registrado: texto de apoio em tamanho de rótulo, não de valor */
+html[data-visual="relevo"] .stat b { font-size: 17px; line-height: 1.25; font-weight: 500; }
+html[data-visual="relevo"] .stat span { font-size: 13px; }
