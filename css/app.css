@@ -1549,3 +1549,19 @@ html[data-visual="relevo"] .suggest { background: var(--bg); box-shadow: var(--u
 /* consumo e previsão sem consumo registrado: texto de apoio em tamanho de rótulo, não de valor */
 html[data-visual="relevo"] .stat b { font-size: 17px; line-height: 1.25; font-weight: 500; }
 html[data-visual="relevo"] .stat span { font-size: 13px; }
+
+/* ---------- versão 0.9.22: segunda rodada de acabamento do Relevo ---------- */
+/* nada se estende para os lados: a tela nunca rola na horizontal */
+html[data-visual="relevo"], html[data-visual="relevo"] body { overflow-x: clip; max-width: 100%; }
+html[data-visual="relevo"] .sup-pick { min-width: 0; max-width: 100%; }
+html[data-visual="relevo"] .sup-pick select { max-width: 100%; }
+/* a barra de abas fecha até a borda de baixo: nada aparece entre ela e o fim da tela */
+html[data-visual="relevo"] nav.tabs::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 80px; background: var(--bg); }
+/* avisos temporários: uma posição só, logo acima da barra de abas */
+html[data-visual="relevo"] .toast { bottom: calc(96px + var(--safe-b)); }
+/* destaque coral no Relevo; o dourado sai */
+html[data-visual="relevo"] .toggle button.on, html[data-visual="relevo"] .seg-b.on, html[data-visual="relevo"] .chip.on { background: var(--coral); color: #fff; border-color: transparent; }
+html[data-visual="relevo"] .sup-pick { border-color: var(--coral); color: var(--coral); }
+html[data-visual="relevo"] .since { --gold: var(--coral); }
+html[data-visual="relevo"] .since .n { color: var(--coral); border-color: var(--coral); }
+html[data-visual="relevo"] .bars .b i, html[data-visual="relevo"] .bars .b i { background: var(--coral); }

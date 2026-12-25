@@ -678,7 +678,7 @@ function sinceStrip() {
   if (!st.last) return `<div class="since amber"><span class="ic">${I.alert}</span><div><strong>Estoque ainda não foi conferido</strong><small>A primeira conferência aparece aqui.</small></div></div>`;
   if (st.today) return `<div class="since ok"><span class="ic">${I.ok}</span><div><strong>Estoque conferido hoje</strong><small>${fmtTime(st.last.at)} · ${esc(st.last.by)}</small></div></div>`;
   if (!st.days) return `<div class="since gold"><span class="ic">${I.clock}</span><div><strong>${st.pendingToday ? 'Conferência de hoje pendente' : `Próxima conferência: segunda-feira, ${fmtDay(status().next || ymd(now())).slice(0, 5)}`}</strong><small>${lastTxt(st.last)}</small></div></div>`;
-  return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'segunda-feira' : 'segundas-feiras'} sem conferir o estoque</strong><small>${lastTxt(st.last)}</small></div></div>`;
+  return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'Segunda-Feira' : 'Segundas-Feiras'} sem conferir o estoque</strong><small>${lastTxt(st.last)}</small></div></div>`;
 }
 
 // pedidos que passaram do prazo de entrega do fornecedor (versão 0.9.9)
@@ -2072,7 +2072,7 @@ async function viewHistory() {
       <b>${cap(monthName(month))}</b>
       <button type="button" class="secondary icon-btn" id="m-next" aria-label="Próximo mês" ${month >= thisMonth ? 'disabled' : ''}>›</button></div>
     <div class="kpi-grid">
-      <div class="kcard"><span>${I.money}Valor em estoque hoje</span><b>${brl(sv.value)}</b><small>${sv.missing ? `${plural(sv.missing, 'produto', 'produtos')} sem preço` : '<a href="#precos" id="go-prices">Todos com preço · revisar</a>'}</small></div>
+      <div class="kcard"><span>${I.money}Valor hoje</span><b>${brl(sv.value)}</b><small>${sv.missing ? `${plural(sv.missing, 'produto', 'produtos')} sem preço` : '<a href="#precos" id="go-prices">Todos com preço · revisar</a>'}</small></div>
       <div class="kcard"><span>${I.cart}Gasto no mês</span><b>${brl(ms.spend)}</b><small>Entradas de mercadoria</small></div>
       <div class="kcard ${ms.losses ? 'bad' : ''}"><span>${I.trash}Perdas (vencidos)</span><b>${brl(ms.losses)}</b><small>${plural(ms.lossUnits, 'unidade descartada', 'unidades descartadas')}</small></div>
       <div class="kcard ${cNao ? 'bad' : ''}"><span>${I.check}Conferências</span><b>${cFeitas} de ${mrows.length}</b><small>segundas-feiras${cJust ? ` · ${cJust} justificado${cJust > 1 ? 's' : ''}` : ''}${cNao ? ` · ${cNao} sem justificativa` : ''}</small></div>
