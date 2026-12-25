@@ -1514,3 +1514,10 @@ body.entrada .auth { width: 100%; }
 html[data-visual="relevo"] .auth .toggle button.on { color: var(--text); }
 html[data-visual="relevo"] .auth .esqueci .link-btn { color: var(--label2); font-weight: 400; }
 .auth .esqueci .link-btn { min-height: 44px; }
+
+/* ---------- versão 0.9.22: acabamento do Relevo (conferido em 390x844) ---------- */
+/* o fim da tela fica acima da barra de abas, para o texto de ajuda não ficar escondido */
+html[data-visual="relevo"] main { padding-bottom: calc(150px + var(--safe-b)); }
+/* filtros de Preços em duas colunas iguais, para a grade não ficar irregular */
+html[data-visual="relevo"] #pf { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+html[data-visual="relevo"] #pf .chip { justify-content: space-between; width: 100%; }
