@@ -761,8 +761,22 @@ async function viewDashboard() {
     </div>
     ${clockBanner()}${countBanner()}
     ${lateBanner()}
-    ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
-    ${pushCard()}
+    ${list.length ? `
+    <h3>Pedido sugerido por fornecedor</h3>
+    <p class="small muted sub-lead">Entra o que está abaixo do mínimo e o que vai acabar em até ${FORECAST_HORIZON} dias no ritmo de uso. Com uso registrado, a quantidade cobre ${ORDER_COVER} dias.</p>
+    <div class="card" id="shop">
+      ${list.map(g => `
+        <div class="supplier">
+          <div class="hd"><b>${esc(g.supplier)}${leadOf(g.supplier) ? `<small>${leadText(leadOf(g.supplier))}</small>` : ''}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
+          ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
+          ${(() => { const o = openOf(g.supplier);
+            return o ? `<a class="order-tag ${lateOf(o) ? 'late' : ''}" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ${lateOf(o) ? `atrasado ${plural(lateOf(o), 'dia', 'dias')}` : 'ver pedido'}</a>`
+              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
+                <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
+        </div>`).join('')}
+      <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
+    </div>` : ''}
+
     <section class="radar-card" aria-label="Radar de estoque">
       <div class="face-tap" aria-hidden="true"><div class="shB"><div class="shP"></div></div></div>
       ${sinceStrip()}
@@ -785,21 +799,6 @@ async function viewDashboard() {
 
     ${exp.length ? `<h3>Validade · vencidos e a vencer (${exp.length})</h3><ul class="list" id="elist">${exp.map(prodRow).join('')}</ul>` : ''}
 
-    ${list.length ? `
-    <h3>Pedido sugerido por fornecedor</h3>
-    <p class="small muted sub-lead">Entra o que está abaixo do mínimo e o que vai acabar em até ${FORECAST_HORIZON} dias no ritmo de uso. Com uso registrado, a quantidade cobre ${ORDER_COVER} dias.</p>
-    <div class="card" id="shop">
-      ${list.map(g => `
-        <div class="supplier">
-          <div class="hd"><b>${esc(g.supplier)}${leadOf(g.supplier) ? `<small>${leadText(leadOf(g.supplier))}</small>` : ''}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
-          ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
-          ${(() => { const o = openOf(g.supplier);
-            return o ? `<a class="order-tag ${lateOf(o) ? 'late' : ''}" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ${lateOf(o) ? `atrasado ${plural(lateOf(o), 'dia', 'dias')}` : 'ver pedido'}</a>`
-              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
-                <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
-        </div>`).join('')}
-      <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
-    </div>` : ''}
 
     ${openOrders.length ? `<h3>Pedidos em andamento (${openOrders.length})</h3>
     <div class="card orders">${openOrders.map(o => `<a class="it" href="#pedido/${o.id}"><span>${esc(o.supplier)}<small>${plural(o.items.length, 'item', 'itens')} · feito em ${fmtDay(ymd(new Date(o.createdAt)))} por ${esc(o.createdBy || '—')}</small></span>${lateOf(o) ? `<span class="q red">Atrasado ${plural(lateOf(o), 'dia', 'dias')}</span>` : '<span class="q gold">Receber</span>'}</a>`).join('')}</div>` : ''}
@@ -818,6 +817,8 @@ async function viewDashboard() {
         <span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span style="color:var(--gold-ink);font-weight:500">Completar</span></a>`).join('')}
       ${inc.length > 8 ? `<a class="btn secondary block" style="margin-top:8px" href="#estoque/incompleto">Ver todos (${inc.length})</a>` : ''}
     </div>` : ''}
+    ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
+    ${pushCard()}
     <p class="foot">Clínica KF · Estoque ${APP_VERSION}</p>`;
   for (const l of [$('#alist'), $('#wlist'), $('#elist')]) if (l) bindQty(l);
   bindPushCard();
