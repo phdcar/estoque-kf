@@ -1532,3 +1532,10 @@ html[data-visual="relevo"] .kcard > span { min-height: 2.5em; align-items: flex-
 html[data-visual="relevo"] input[type="date"], html[data-visual="relevo"] label.nd { min-height: 56px; box-sizing: border-box; }
 /* trilho da barra de nível visível atrás do preenchimento */
 html[data-visual="relevo"] .bar { background: #2B322F; }
+/* a contagem: a trilha da barra de progresso some enquanto está vazia (era a linha escura solta) */
+html[data-visual="relevo"] .progress { background: transparent; box-shadow: none; }
+/* Relatórios: o valor fica na mesma linha de base, empurrado para baixo do rótulo */
+html[data-visual="relevo"] .kcard { display: flex; flex-direction: column; }
+html[data-visual="relevo"] .kcard > b { margin-top: auto; }
+/* o degradê sobre a barra de abas é mais curto, para o texto de ajuda do cadastro não ficar apagado */
+html[data-visual="relevo"] body::after { height: 92px; }
