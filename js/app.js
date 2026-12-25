@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { initLiquid } from './liquid.js';
 import { processPhoto, shelfJpeg } from './lineart.js';
 import { ymd, countStatus, history, isCountWeekday, sinceLastCount } from './schedule.js';
 import { level, isLow, missing, need, shoppingList, shoppingText, itemNote, FORECAST_HORIZON, ORDER_COVER, summary, buy, titleCase, searchProducts, fold, expiryLevel, expiryText, daysToExpiry, EXPIRY_SOON, NO_EXPIRY } from './stock.js';
@@ -245,12 +246,12 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
 
 // ---------- navegação ----------
 // visual único do app: Relevo (versão 0.9.22 removeu os visuais Atual e Relevo Claro)
-const COR_TEMA = '#1A1E1C';
+const COR_TEMA = '#DADFDB';
 function applyVisual() {
   const el = document.documentElement;
   el.dataset.visual = 'relevo';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA);
-  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'black-translucent');
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'default');
 }
 applyVisual();
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre

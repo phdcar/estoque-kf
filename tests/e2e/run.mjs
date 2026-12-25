@@ -70,7 +70,7 @@ async function waitHash(page, prefix) {
   await page.evaluate(() => window.__app.idle());
 }
 // espera a animação de entrada (fade-up) terminar antes de cada captura numerada, senão sai tela apagada
-const shot = async (page, name) => { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+const shot = async (page, name) => { await page.waitForTimeout(1000); await page.addStyleTag({ content: '.toast{display:none!important}' }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 // posição do aviso temporário (toast): a distância até a barra de abas tem de ser a mesma em todas as telas
 const avisoPos = async (page, rotulo) => {
   await page.waitForSelector('.toast', { timeout: 4000 }).catch(() => {});
