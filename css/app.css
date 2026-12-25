@@ -1551,10 +1551,6 @@ html[data-visual="relevo"] .stat b { font-size: 17px; line-height: 1.25; font-we
 html[data-visual="relevo"] .stat span { font-size: 13px; }
 
 /* ---------- versão 0.9.22: segunda rodada de acabamento do Relevo ---------- */
-/* nada se estende para os lados: a tela nunca rola na horizontal */
-html[data-visual="relevo"], html[data-visual="relevo"] body { overflow-x: clip; max-width: 100%; }
-html[data-visual="relevo"] .sup-pick { min-width: 0; max-width: 100%; }
-html[data-visual="relevo"] .sup-pick select { max-width: 100%; }
 /* a barra de abas fecha até a borda de baixo: nada aparece entre ela e o fim da tela */
 html[data-visual="relevo"] nav.tabs::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 80px; background: var(--bg); }
 /* avisos temporários: uma posição só, logo acima da barra de abas */
@@ -1568,13 +1564,13 @@ html[data-visual="relevo"] .bars .b i, html[data-visual="relevo"] .bars .b i { b
 
 /* ---------- versão 0.9.22: terceira rodada (Relevo) ---------- */
 /* avisos temporários: mesma distância fixa acima da barra de abas, centralizados e sem tocar o conteúdo */
-html[data-visual="relevo"] .toast { left: 16px; right: 16px; transform: none; width: auto; margin: 0 auto; max-width: 340px; bottom: calc(96px + var(--safe-b)); text-align: center; }
+html[data-visual="relevo"] .toast { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); white-space: nowrap; bottom: calc(96px + var(--safe-b)); text-align: center; }
 /* seleção un / cx: coral, igual ao resto do Relevo */
 html[data-visual="relevo"] .useg button.on { background: var(--coral); color: #fff; }
 html[data-visual="relevo"] .useg { background: var(--track); }
 /* seleção de filtro: pílula coral cheia, como a categoria */
-html[data-visual="relevo"] .stat.on { background: var(--coral); }
-html[data-visual="relevo"] .stat.on b, html[data-visual="relevo"] .stat.on span { color: #fff; }
+html[data-visual="relevo"] .stat.on { box-shadow: inset 0 0 0 1.5px var(--coral); }
+html[data-visual="relevo"] .stat.on b { color: var(--coral); }
 html[data-visual="relevo"] .chip.on { background: var(--coral); }
 html[data-visual="relevo"] .chip.on .c, html[data-visual="relevo"] .chip.on.red .c { color: #fff; opacity: 1; }
 /* barras de gasto por fornecedor: finas e com tom suave */

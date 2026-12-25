@@ -835,7 +835,7 @@ async function viewDashboard() {
     const left = loadOrderQty();
     for (const i of g.items) delete left[i.id];
     saveOrderQty(left);
-    await db.put('orders', o); cloud.syncSoon(); toast('Pedido registrado. Confira o valor pago de cada item.'); go('#pedido/' + o.id);
+    await db.put('orders', o); cloud.syncSoon(); toast('Pedido registrado. Confira o valor.'); go('#pedido/' + o.id);
   });
   const sh = $('#share');
   if (sh) sh.onclick = async () => {

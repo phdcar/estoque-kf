@@ -71,6 +71,17 @@ async function waitHash(page, prefix) {
 }
 // espera a animação de entrada (fade-up) terminar antes de cada captura numerada, senão sai tela apagada
 const shot = async (page, name) => { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+// medição de rolagem lateral: scrollWidth da página e os elementos que passam da borda (right > largura da tela)
+const medir = async (page, rotulo) => {
+  const m = await page.evaluate(() => {
+    const w = window.innerWidth;
+    const fora = [...document.querySelectorAll('body *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > w + 0.5; })
+      .map(e => ({ tag: e.tagName.toLowerCase(), cls: String(e.className?.baseVal ?? e.className).slice(0, 60), id: e.id, right: Math.round(e.getBoundingClientRect().right) }));
+    return { w, sw: document.documentElement.scrollWidth, fora: fora.slice(0, 8), total: fora.length };
+  });
+  console.log(`  medida ${rotulo}: largura ${m.w}, scrollWidth ${m.sw}, elementos passando da borda ${m.total}`, m.total ? JSON.stringify(m.fora) : '');
+  return m;
+};
 // espera a sincronização terminar
 const synced = page => page.evaluate(async () => { await window.__app.cloud.requestSync(); await window.__app.idle(); return window.__app.cloud.state; });
 async function signup(page, { name, email, code }) {
@@ -640,6 +651,8 @@ try {
     // fornecedor: lista dos já cadastrados
     assert.ok((await op.$$eval('#o-sup option', els => els.map(e => e.textContent))).length >= 3);
     await op.waitForTimeout(400);
+    await op.setViewportSize({ width: 390, height: 844 }); await op.waitForTimeout(500);
+    { const med = await medir(op, 'dono pedido de compra (390)'); assert.ok(med.sw <= med.w, `pedido de compra: rolagem lateral (scrollWidth ${med.sw} > ${med.w})`); }
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-tela.png') });
     // depois do pedido feito, o ajuste no painel muda o próprio pedido
     await nav(op, '#painel');
@@ -853,6 +866,7 @@ try {
         // nada pode passar da largura da tela
         const over = await pg.evaluate(() => [...document.querySelectorAll('main *')].filter(e => { if (e.closest('.face-tap, .chips, .hscroll')) return false; const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.left < -1); }).slice(0, 5).map(e => e.tagName + '.' + e.className + '#' + e.id));
         assert.deepEqual(over, [], `${who} ${r}: elementos passando da tela`);
+        const med = await medir(pg, `${who} ${r}`); assert.ok(med.sw <= med.w, `${who} ${r}: rolagem lateral (scrollWidth ${med.sw} > ${med.w})`);
         if (r.startsWith('#editar')) { await pg.evaluate(() => document.querySelector('.vrow, .lot-note').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300); await pg.screenshot({ path: path.join(SHOTS, 'qa', 'vrow.png') }); }
         await pg.screenshot({ path: path.join(SHOTS, 'qa', `${who}-${r.slice(1).replace(/\//g, '_').slice(0, 20)}.png`), fullPage: true });
         // a tela como aparece no celular (topo), para revisar o vidro (Liquid Glass) em todas as telas
