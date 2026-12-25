@@ -1539,3 +1539,10 @@ html[data-visual="relevo"] .kcard { display: flex; flex-direction: column; }
 html[data-visual="relevo"] .kcard > b { margin-top: auto; }
 /* o degradê sobre a barra de abas é mais curto, para o texto de ajuda do cadastro não ficar apagado */
 html[data-visual="relevo"] body::after { height: 92px; }
+/* barra de abas sólida no Relevo: o conteúdo rola por baixo sem aparecer apagado através dela */
+html[data-visual="relevo"] nav.tabs { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-visual="relevo"] body::after { display: none; }
+/* nomes de fornecedor com a mesma cor em todos os cartões */
+html[data-visual="relevo"] .sp-h b { color: var(--text); }
+/* a sugestão da busca cobre os cartões de baixo sem deixar o texto aparecer através dela */
+html[data-visual="relevo"] .suggest { background: var(--bg); box-shadow: var(--ups); }
