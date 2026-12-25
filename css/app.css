@@ -1577,4 +1577,10 @@ html[data-visual="relevo"] .chip.on .c, html[data-visual="relevo"] .chip.on.red 
 html[data-visual="relevo"] .bars .b { height: 4px; }
 html[data-visual="relevo"] .bars .b i { background: var(--coral); opacity: .55; }
 /* cabeçalho de conferência atrasada: uma linha */
-html[data-visual="relevo"] .since strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+html[data-visual="relevo"] .since { margin: 0 -18px; width: auto; }
+html[data-visual="relevo"] .since strong { font-size: 14.5px; }
+
+/* radar centralizado no cartão; o número e a legenda no mesmo eixo */
+html[data-visual="relevo"] .radar-card .radar { margin: 0 auto; }
+html[data-visual="relevo"] .radar-card { justify-items: center; }
+html[data-visual="relevo"] .radar-card .since { justify-self: stretch; }
