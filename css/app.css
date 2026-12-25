@@ -1565,3 +1565,20 @@ html[data-visual="relevo"] .sup-pick { border-color: var(--coral); color: var(--
 html[data-visual="relevo"] .since { --gold: var(--coral); }
 html[data-visual="relevo"] .since .n { color: var(--coral); border-color: var(--coral); }
 html[data-visual="relevo"] .bars .b i, html[data-visual="relevo"] .bars .b i { background: var(--coral); }
+
+/* ---------- versão 0.9.22: terceira rodada (Relevo) ---------- */
+/* avisos temporários: mesma distância fixa acima da barra de abas, centralizados e sem tocar o conteúdo */
+html[data-visual="relevo"] .toast { left: 16px; right: 16px; transform: none; width: auto; margin: 0 auto; max-width: 340px; bottom: calc(96px + var(--safe-b)); text-align: center; }
+/* seleção un / cx: coral, igual ao resto do Relevo */
+html[data-visual="relevo"] .useg button.on { background: var(--coral); color: #fff; }
+html[data-visual="relevo"] .useg { background: var(--track); }
+/* seleção de filtro: pílula coral cheia, como a categoria */
+html[data-visual="relevo"] .stat.on { background: var(--coral); }
+html[data-visual="relevo"] .stat.on b, html[data-visual="relevo"] .stat.on span { color: #fff; }
+html[data-visual="relevo"] .chip.on { background: var(--coral); }
+html[data-visual="relevo"] .chip.on .c, html[data-visual="relevo"] .chip.on.red .c { color: #fff; opacity: 1; }
+/* barras de gasto por fornecedor: finas e com tom suave */
+html[data-visual="relevo"] .bars .b { height: 4px; }
+html[data-visual="relevo"] .bars .b i { background: var(--coral); opacity: .55; }
+/* cabeçalho de conferência atrasada: uma linha */
+html[data-visual="relevo"] .since strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

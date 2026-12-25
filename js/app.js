@@ -678,7 +678,7 @@ function sinceStrip() {
   if (!st.last) return `<div class="since amber"><span class="ic">${I.alert}</span><div><strong>Estoque ainda não foi conferido</strong><small>A primeira conferência aparece aqui.</small></div></div>`;
   if (st.today) return `<div class="since ok"><span class="ic">${I.ok}</span><div><strong>Estoque conferido hoje</strong><small>${fmtTime(st.last.at)} · ${esc(st.last.by)}</small></div></div>`;
   if (!st.days) return `<div class="since gold"><span class="ic">${I.clock}</span><div><strong>${st.pendingToday ? 'Conferência de hoje pendente' : `Próxima conferência: segunda-feira, ${fmtDay(status().next || ymd(now())).slice(0, 5)}`}</strong><small>${lastTxt(st.last)}</small></div></div>`;
-  return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'Segunda-Feira' : 'Segundas-Feiras'} sem conferir o estoque</strong><small>${lastTxt(st.last)}</small></div></div>`;
+  return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'Segunda-feira' : 'Segundas-feiras'} sem conferir o estoque</strong><small>${lastTxt(st.last)}</small></div></div>`;
 }
 
 // pedidos que passaram do prazo de entrega do fornecedor (versão 0.9.9)
