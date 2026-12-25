@@ -71,15 +71,31 @@ async function waitHash(page, prefix) {
 }
 // espera a animação de entrada (fade-up) terminar antes de cada captura numerada, senão sai tela apagada
 const shot = async (page, name) => { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+// posição do aviso temporário (toast): a distância até a barra de abas tem de ser a mesma em todas as telas
+const avisoPos = async (page, rotulo) => {
+  await page.waitForSelector('.toast', { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(700); // animação de entrada terminada
+  const r = await page.evaluate(() => {
+    const t = document.querySelector('.toast'); if (!t) return null;
+    const b = t.getBoundingClientRect(), tab = document.querySelector('nav.tabs')?.getBoundingClientRect();
+    return { texto: t.textContent, fundoAvisoAteBarra: tab ? Math.round(tab.top - b.bottom) : null };
+  });
+  console.log(`  aviso ${rotulo}: ${JSON.stringify(r)}`);
+  return r;
+};
 // medição de rolagem lateral: scrollWidth da página e os elementos que passam da borda (right > largura da tela)
 const medir = async (page, rotulo) => {
   const m = await page.evaluate(() => {
     const w = window.innerWidth;
     const fora = [...document.querySelectorAll('body *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > w + 0.5; })
       .map(e => ({ tag: e.tagName.toLowerCase(), cls: String(e.className?.baseVal ?? e.className).slice(0, 60), id: e.id, right: Math.round(e.getBoundingClientRect().right) }));
-    return { w, sw: document.documentElement.scrollWidth, fora: fora.slice(0, 8), total: fora.length };
+    const cartoes = [...document.querySelectorAll('.card, .since, .kcard, .banner, .stat, .kpi, .radar-card')];
+    const cortados = [];
+    for (const c of cartoes) { const cb = c.getBoundingClientRect(); if (!cb.width) continue;
+      for (const e of c.querySelectorAll('*')) { const b = e.getBoundingClientRect(); if (b.width && (b.right > cb.right + 1 || b.left < cb.left - 1)) { cortados.push({ cartao: c.className.toString().slice(0, 30), el: e.tagName.toLowerCase() + '.' + String(e.className?.baseVal ?? e.className).slice(0, 30) }); break; } } }
+    return { w, sw: document.documentElement.scrollWidth, fora: fora.slice(0, 8), total: fora.length, cortados: cortados.slice(0, 8), totalCortados: cortados.length };
   });
-  console.log(`  medida ${rotulo}: largura ${m.w}, scrollWidth ${m.sw}, elementos passando da borda ${m.total}`, m.total ? JSON.stringify(m.fora) : '');
+  console.log(`  medida ${rotulo}: largura ${m.w}, scrollWidth ${m.sw}, elementos passando da borda ${m.total}, conteúdo fora do cartão ${m.totalCortados}`, m.total ? JSON.stringify(m.fora) : '', m.totalCortados ? JSON.stringify(m.cortados) : '');
   return m;
 };
 // espera a sincronização terminar
@@ -206,6 +222,7 @@ try {
   let r1, r2, r3;
   await step('cadastra produto com foto e gera desenho de traço', async () => {
     r1 = await addProduct(page, { name: 'Luva de Procedimento M', qty: 10, min: 4, file: 'produto.jpg' });
+    await avisoPos(page, 'produto cadastrado (Estoque)');
     assert.deepEqual(r1.dims, { lw: 800, lh: 600, ow: 1200, oh: 900 });
     // desenho: fundo branco com traço escuro numa fração razoável da imagem
     const ink = await page.evaluate(async () => {
@@ -444,6 +461,7 @@ try {
     const id = await op.locator('li.prod', { hasText: 'Gaze' }).getAttribute('data-id');
     await nav(op, '#produto/' + id);
     await op.click('#del');
+    await avisoPos(op, 'produto excluído (Estoque)');
     await waitHash(op, '#estoque');
     await synced(op);
     await synced(page);
@@ -638,6 +656,7 @@ try {
     await nav(op, '#estoque'); await nav(op, '#painel');
     assert.equal(await op.inputValue('.supplier:has-text("Mercado Livre") .oi-row:has-text("Agulha 31G") input.n'), '12');
     await grp.locator('[data-order]').click();
+    await avisoPos(op, 'pedido registrado (Pedido)');
     // Pedido feito abre o pedido para conferir quantidade e valor pago
     await waitHash(op, '#pedido/');
     await op.waitForSelector('#ped .pi');
