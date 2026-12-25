@@ -174,7 +174,7 @@ function pushCard() {
   return `<div class="card push-card" id="push-card">
       <h4>Ative os avisos neste celular</h4>
       <p class="small" id="pc-st" style="margin:0 0 12px">${body}</p>
-      ${btn}<button class="block secondary" id="pc-later" style="margin-top:8px">Agora não</button>
+      <div style="display:flex;gap:8px">${btn}<button class="secondary" id="pc-later" style="flex:1">Agora não</button></div>
     </div>`;
 }
 function bindPushCard() {
@@ -244,28 +244,15 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
   .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------- navegação ----------
-// visual do app: 'relevo' (padrão para quem ainda não escolheu), 'atual' (o visual clássico) ou 'relevo-claro' (o mesmo neumórfico, claro). Guardado no aparelho.
-const VISUAL_KEY = 'kf-visual';
-const VISUAIS = ['atual', 'relevo', 'relevo-claro'];
-const COR_TEMA = { atual: '#121A24', relevo: '#1A1E1C', 'relevo-claro': '#E2E9E5' };
-function loadVisual() { try { const v = localStorage.getItem(VISUAL_KEY); return VISUAIS.includes(v) ? v : 'relevo'; } catch { return 'relevo'; } }
-// a pílula do seletor de visual desliza até o botão escolhido (instant: sem animação, ao abrir a tela)
-function moveVisualPill(b, instant) {
-  const pill = document.querySelector('#visual .vis-pill');
-  if (!pill || !b) return;
-  pill.style.transition = instant ? 'none' : '';
-  pill.style.width = b.offsetWidth + 'px';
-  pill.style.transform = `translateX(${b.offsetLeft}px)`;
-}
-function applyVisual(v) {
+// visual único do app: Relevo (versão 0.9.22 removeu os visuais Atual e Relevo Claro)
+const COR_TEMA = '#1A1E1C';
+function applyVisual() {
   const el = document.documentElement;
-  if (v === 'atual') { delete el.dataset.visual; delete el.dataset.tema; }
-  else { el.dataset.visual = 'relevo'; if (v === 'relevo-claro') el.dataset.tema = 'claro'; else delete el.dataset.tema; }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA[v]);
-  // no iPhone a barra de status só muda ao abrir o app de novo; o índice já a define antes da primeira pintura
-  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', v === 'relevo-claro' ? 'default' : 'black-translucent');
+  el.dataset.visual = 'relevo';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA);
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'black-translucent');
 }
-applyVisual(loadVisual());
+applyVisual();
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
 function askConfirm(msg) {
   if (document.documentElement.dataset.visual !== 'relevo') return Promise.resolve(confirm(msg));
@@ -1053,7 +1040,7 @@ function bindSuggest(q) {
 let pendingBarcode = '';
 let pendingName = ''; // nome sugerido pela base pública (versão 0.8.2)
 let category = '';
-const FILTERS = [['todos', 'Todos'], ['alerta', 'Repor'], ['atencao', 'No limite'], ['ok', 'Em dia'], ['validade', 'Validade'], ['incompleto', 'Incompletos']];
+const FILTERS = [['todos', 'Todos'], ['alerta', 'Repor'], ['validade', 'Validade']];
 const matchFilter = (p, f) => f === 'alerta' ? isLow(p) : f === 'atencao' ? level(p) === 'atencao'
   : f === 'ok' ? level(p) === 'ok' : f === 'validade' ? ['vencido', 'vence-logo'].includes(expiryLevel(p, now())) : f === 'incompleto' ? missing(p).length > 0 : true;
 
@@ -2274,14 +2261,6 @@ async function viewSettings() {
   main().innerHTML = `
     <div class="eyebrow">Ajustes</div>
     <h2>Conta e clínica</h2>
-    <h3>Visual</h3>
-    <div class="card">
-      <div class="toggle" id="visual" role="group" aria-label="Visual do app"><span class="vis-pill" aria-hidden="true"></span>
-        <button type="button" data-v="atual" class="${loadVisual() === 'atual' ? 'on' : ''}" aria-pressed="${loadVisual() === 'atual'}">Atual</button>
-        <button type="button" data-v="relevo" class="${loadVisual() === 'relevo' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo'}">Relevo</button>
-        <button type="button" data-v="relevo-claro" class="${loadVisual() === 'relevo-claro' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo-claro'}">Relevo claro</button>
-      </div>
-    </div>
     <div class="card">
       <div><b>${esc(S.profile.name)}</b> <span class="muted">(${isOwner() ? 'dono' : 'funcionário'})</span></div>
       <div class="small muted">${esc(S.profile.email || '')}</div>
@@ -2335,14 +2314,6 @@ async function viewSettings() {
   };
   info();
   $('#sync-now').onclick = async () => { await cloud.requestSync(); info(); toast(syncText(cloud.state)); };
-  for (const b of $$('#visual button')) b.onclick = async () => {
-    try { localStorage.setItem(VISUAL_KEY, b.dataset.v); } catch { /* sem espaço */ }
-    applyVisual(b.dataset.v);
-    // a pílula é marcada aqui: a tela não é redesenhada, então o estado ativo tem de mudar nos botões
-    for (const x of $$('#visual button')) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }
-    moveVisualPill(b, false);
-  };
-  moveVisualPill($('#visual button.on'), true);
   $('#logout').onclick = async () => {
     const n = await cloud.countPending();
     if (n && !await askConfirm(`${n === 1 ? 'Há 1 alteração ainda não enviada' : `Há ${n} alterações ainda não enviadas`}. Se sair agora, ${n === 1 ? 'ela será perdida' : 'elas serão perdidas'}. Sair mesmo assim?`)) return;
