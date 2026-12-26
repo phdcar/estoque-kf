@@ -76,7 +76,9 @@ void main(){
   float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
   float seg = length(pa - ba * h) - 9. * uNeck * uNeck - 2.;
   float d = min(min(circ(p, uA), circ(p, uB)), seg);
-  float a = smoothstep(.8, -.8, d) * uNeck;
+  // no meio do par fica o número: a ponte recua ali e só aparece perto dos botões
+  float mid = smoothstep(.25, .5, h) * smoothstep(.75, .5, h);
+  float a = smoothstep(.8, -.8, d) * uNeck * mix(1., .12, mid);
   vec3 c = mix(vec3(1., .42, .19), vec3(1., .6, .42), clamp((p.y - uRes.y * .4) / uRes.y, 0., 1.));
   gl_FragColor = vec4(c * a * .92, a * .92);   // premultiplicado
 }`;
