@@ -1598,8 +1598,8 @@ html[data-visual="relevo"] {
   --muted: #5a615d; --mute: #5a615d; --taupe: #6E7772;
   --line: rgba(120,132,126,.18); --hair: rgba(120,132,126,.18); --sep: rgba(120,132,126,.18);
   --gold: #FF6B30; --gold-ink: #FF6B30; --accent: #FF6B30; --coral: #FF6B30; --coralhi: #FF8A5C;
-  --up: 9px 11px 22px rgba(150,162,155,.55), -8px -8px 18px rgba(255,255,255,.72);
-  --ups: 5px 6px 12px rgba(148,160,153,.62), -5px -5px 11px rgba(255,255,255,.78);
+  --up: 11px 14px 28px rgba(136,148,141,.62), -9px -9px 20px rgba(255,255,255,.85);
+  --ups: 6px 7px 14px rgba(140,152,145,.66), -5px -5px 12px rgba(255,255,255,.85);
   --dn: inset 5px 7px 12px rgba(140,152,145,.55), inset -4px -5px 10px rgba(255,255,255,.75);
   --dns: inset 3px 4px 7px rgba(140,152,145,.5), inset -2px -3px 5px rgba(255,255,255,.7);
   --sans: 'KF Geist', -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, Arial, sans-serif;
@@ -1644,3 +1644,7 @@ html[data-visual="relevo"] .qty > .liquid-cv { z-index: -1; }
 .oi-head .thumb { flex: none; }
 .oi-head .nm { min-width: 0; flex: 1; }
 .nw { white-space: nowrap; }
+
+/* mais coral e relevo mais marcado (pedido do Carlos, 26/12): títulos de seção e links em coral */
+html[data-visual="relevo"] h3 { color: var(--accent); }
+html[data-visual="relevo"] a:not(.back) { color: var(--accent); }
