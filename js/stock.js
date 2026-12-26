@@ -31,6 +31,7 @@ export function missing(p) {
   if (!String(p.category || '').trim()) out.push('categoria');
   if (!(Number(p.min) >= 1)) out.push('estoque mínimo');
   if (!hasExpiryInfo(p)) out.push('validade');
+  if (p.price == null || p.price === '' || !(Number(p.price) >= 0)) out.push('preço');
   return out;
 }
 

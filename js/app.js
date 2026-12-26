@@ -14,7 +14,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.24';
+export const APP_VERSION = '0.9.25';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -308,7 +308,7 @@ function renderChrome(r) {
     ...(isOwner() ? [['historico', I.calendar, 'Relatórios']] : []),
     ['ajustes', I.gear, 'Ajustes'],
   ];
-  const active = k => r.name === k || (k === 'estoque' && ['produto', 'novo', 'editar', 'codigo'].includes(r.name)) || (k === 'historico' && r.name === 'precos') || (k === 'painel' && r.name === 'pedido') || (k === 'ajustes' && r.name === 'fornecedores');
+  const active = k => r.name === k || (k === 'estoque' && ['produto', 'novo', 'editar', 'codigo'].includes(r.name)) || (k === 'historico' && r.name === 'precos') || (k === 'painel' && (r.name === 'pedido' || (r.name === 'precos' && !isOwner()))) || (k === 'ajustes' && r.name === 'fornecedores');
   tabs.innerHTML = items.map(([k, ico, label, badge]) =>
     `<a href="#${k}" class="${active(k) ? 'on' : ''} ${lk && k !== 'conferencia' ? 'disabled' : ''}" data-tab="${k}"
       ${active(k) ? 'aria-current="page"' : ''}>${ico}${label}${badge ? `<span class="dot">${badge}</span>` : ''}</a>`).join('');
@@ -358,7 +358,7 @@ async function doRender() {
     case 'estoque': return viewList(r.arg);
     case 'conferencia': return viewCount();
     case 'historico': return isOwner() ? viewHistory() : viewDashboard();
-    case 'precos': return isOwner() ? viewPrices() : viewDashboard();
+    case 'precos': return viewPrices();
     case 'ajustes': return viewSettings();
     case 'fornecedores': return viewSuppliers(decodeURIComponent(r.arg || ''));
     default: return viewDashboard();
@@ -814,11 +814,11 @@ async function viewDashboard() {
 
     ${inc.length ? `
     <h3>Cadastro incompleto (${inc.length})</h3>
-    <div class="card small">
-      <p style="margin-top:0" class="muted">Sem o estoque mínimo o radar não consegue vigiar o produto. Complete os dados destes itens:</p>
-      ${inc.slice(0, 8).map(p => `<a class="it" style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none" href="#editar/${p.id}">
+    <div class="card small inc-card">
+      <a class="inc-open" href="#estoque/incompleto"><span>${(() => { const pm = stockValue(S.products).missing; return `${pm ? `${plural(pm, 'produto sem preço cadastrado', 'produtos sem preço cadastrado')}. ` : ''}Faltam dados de ${plural(inc.length, 'produto', 'produtos')}.`; })()}</span><b>Ver todos ›</b></a>
+      ${stockValue(S.products).missing ? `<a class="btn secondary block fill-prices" href="#precos" style="margin-bottom:12px">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
+      ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i};display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none" href="#editar/${p.id}">
         <span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span style="color:var(--gold-ink);font-weight:500">Completar</span></a>`).join('')}
-      ${inc.length > 8 ? `<a class="btn secondary block" style="margin-top:8px" href="#estoque/incompleto">Ver todos (${inc.length})</a>` : ''}
     </div>` : ''}
     ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
     ${pushCard()}
@@ -2152,7 +2152,7 @@ async function viewPrices() {
   const fmt = v => v == null ? '' : Number(v).toFixed(2).replace('.', ',');
   const hasHist = p => priceHistory(S.moves, p.id).length > 0;
   main().innerHTML = `
-    <a href="#historico" class="back">${I.back}Relatórios</a>
+    <a href="${isOwner() ? '#historico' : '#painel'}" class="back">${I.back}${isOwner() ? 'Relatórios' : 'Painel'}</a>
     <div class="eyebrow">Custo do estoque</div>
     <h2>Preços dos produtos</h2>
     <div class="card price-sum" id="psum"></div>

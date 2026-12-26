@@ -1672,3 +1672,18 @@ html[data-visual="relevo"] main, html[data-visual="relevo"] body { background-co
 html[data-visual="relevo"] nav.tabs::after { background: var(--bg); }
 /* "Alterar" em Lotes e links de ação: texto simples, sem relevo de botão */
 html[data-visual="relevo"] .link-btn { background: none; box-shadow: none; border: 0; min-height: 44px; color: var(--accent); }
+
+/* cadastro incompleto no Painel: cartão com relevo, aro coral que pulsa para chamar a atenção (sem movimento se o celular pedir menos) */
+.card.inc-card { position: relative; isolation: isolate; }
+.inc-open { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 12px; color: var(--text); text-decoration: none; }
+.inc-open b { color: var(--coral); font-weight: 600; white-space: nowrap; }
+.card.inc-card::after { content: ''; position: absolute; inset: -4px; border-radius: 30px; border: 2px solid var(--coral); pointer-events: none; animation: incPulse 2.4s ease-in-out infinite; }
+@keyframes incPulse {
+  0%, 100% { opacity: .3; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.01); }
+}
+@media (prefers-reduced-motion: reduce) { .card.inc-card::after { animation: none; opacity: 1; } }
+/* lista de faltas: cada produto aparece por uma máscara que se abre de cima para baixo (escalonado); alvo de toque de 56 px */
+.card.inc-card .inc-row { min-height: 56px; align-items: center; animation: incReveal .32s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
+@keyframes incReveal { from { opacity: 0; clip-path: inset(0 0 100% 0 round 12px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 12px); } }
+@media (prefers-reduced-motion: reduce) { .card.inc-card .inc-row { animation: none; } }
