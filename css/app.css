@@ -1,4 +1,5 @@
 /* Estoque Clínica KF: identidade KF (azul-noite, marfim, champanhe; Bodoni Moda + Jost) */
+@font-face { font-family: 'KF Geist'; font-weight: 300 800; font-display: swap; src: url(../fonts/kf-geist-variable.woff2) format('woff2'); }
 @font-face { font-family: 'Jost'; font-weight: 300; font-display: swap; src: url(../fonts/jost-latin-300-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Jost'; font-weight: 400; font-display: swap; src: url(../fonts/jost-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Jost'; font-weight: 500; font-display: swap; src: url(../fonts/jost-latin-500-normal.woff2) format('woff2'); }
@@ -1584,3 +1585,90 @@ html[data-visual="relevo"] .since strong { font-size: 14.5px; }
 html[data-visual="relevo"] .radar-card .radar { margin: 0 auto; }
 html[data-visual="relevo"] .radar-card { justify-items: center; }
 html[data-visual="relevo"] .radar-card .since { justify-self: stretch; }
+
+/* =====================================================================
+   Padrão de líquidos (estudo "tela de foco líquida"): fundo claro cinza-esverdeado,
+   relevo suave com luz branca e sombra cinza-esverdeada (sem preto), coral vivo e
+   botão de ação que se deforma como gota ao toque. Só vale com data-visual="relevo".
+   ===================================================================== */
+html[data-visual="relevo"] {
+  --bg: #DADFDB; --cell: #DADFDB; --cell2: #D8DDD9;
+  --card: #DADFDB; --card-solid: #DADFDB; --nuit: #DADFDB; --nuit-2: #DADFDB;
+  --text: #202521; --ivory: #202521; --label: #202521; --label2: #5a615d; --label3: #6E7772;
+  --muted: #5a615d; --mute: #5a615d; --taupe: #6E7772;
+  --line: rgba(120,132,126,.18); --hair: rgba(120,132,126,.18); --sep: rgba(120,132,126,.18);
+  --gold: #FF6B30; --gold-ink: #FF6B30; --accent: #FF6B30; --coral: #FF6B30; --coralhi: #FF8A5C;
+  --up: 11px 14px 28px rgba(136,148,141,.62), -9px -9px 20px rgba(255,255,255,.85);
+  --ups: 6px 7px 14px rgba(140,152,145,.66), -5px -5px 12px rgba(255,255,255,.85);
+  --dn: inset 5px 7px 12px rgba(140,152,145,.55), inset -4px -5px 10px rgba(255,255,255,.75);
+  --dns: inset 3px 4px 7px rgba(140,152,145,.5), inset -2px -3px 5px rgba(255,255,255,.7);
+  --sans: 'KF Geist', -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, Arial, sans-serif;
+  --shadow: var(--up);
+  color-scheme: light;
+}
+html[data-visual="relevo"], html[data-visual="relevo"] body { background: var(--bg); color: var(--text); }
+
+/* botão de ação: gota coral com brilho de menisco; ao tocar, a forma escorre (sem filtro SVG, que o Safari do iPhone não aplica) */
+html[data-visual="relevo"] .fab,
+html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost) {
+  position: relative; overflow: hidden; isolation: isolate;
+  background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%);
+  color: #fff; box-shadow: 0 10px 22px rgba(255,107,48,.28), inset 2px 3px 6px rgba(255,255,255,.45), inset -3px -4px 8px rgba(160,40,0,.22);
+  border-radius: 999px; min-height: 56px; font-weight: 600;
+  transition: border-radius .55s cubic-bezier(.3,.9,.3,1), transform .25s ease, box-shadow .25s ease;
+}
+html[data-visual="relevo"] .fab::before,
+html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost)::before {
+  content: ''; position: absolute; left: 12%; right: 12%; top: 7px; height: 38%; z-index: -1; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none;
+}
+html[data-visual="relevo"] .fab:active,
+html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost):active {
+  border-radius: 46% 54% 52% 48% / 58% 42% 58% 42%; transform: scale(.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-visual="relevo"] .fab, html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost) { transition: none; }
+}
+
+/* botão líquido: a gota (canvas WebGL, js/liquid.js) fica atrás do texto; o gradiente de CSS é a alternativa sem WebGL */
+html[data-visual="relevo"] .liquid-cv { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; border-radius: inherit; }
+html[data-visual="relevo"] .btn.gold, html[data-visual="relevo"] .btn.gold:hover { background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%); color: #fff; }
+html[data-visual="relevo"] .btn.gold:active { transform: scale(.98); }
+/* líquido em elementos do Painel: barra de nível e par − / + (canvas em js/liquid.js) */
+html[data-visual="relevo"] .bar { position: relative; isolation: isolate; overflow: hidden; }
+html[data-visual="relevo"] .bar > i { opacity: 0; }
+html[data-visual="relevo"] .qty { position: relative; isolation: isolate; }
+html[data-visual="relevo"] .qty > .liquid-cv { z-index: -1; }
+/* pedido sugerido: ícone do produto à esquerda do nome; "ideal 1" não quebra no meio */
+.oi-head { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.oi-head .thumb { flex: none; }
+.oi-head .nm { min-width: 0; flex: 1; }
+.nw { white-space: nowrap; }
+
+/* mais coral e relevo mais marcado (pedido do Carlos, 26/12): títulos de seção e links em coral */
+html[data-visual="relevo"] h3 { color: var(--accent); }
+html[data-visual="relevo"] a:not(.back) { color: var(--accent); }
+
+/* aviso de pendência: relevo marcado, coral na faixa de atenção (pedido de 26/12) */
+html[data-visual="relevo"] .banner.red { box-shadow: var(--up); background: var(--bg); }
+html[data-visual="relevo"] .banner.red::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: var(--accent); }
+html[data-visual="relevo"] .banner { position: relative; }
+/* pílula da aba ativa: elevada e em coral */
+html[data-visual="relevo"] nav.tabs a.on::before { box-shadow: var(--up); }
+html[data-visual="relevo"] nav.tabs a.on { color: var(--accent); font-weight: 700; }
+
+/* revisão de 26/12 (coordenação): contraste, toque, faixa de fundo, filtros e Lotes */
+html[data-visual="relevo"] { --amber: #8A5A12; --green: #2F6B4F; --red: #B3261E; --label2: #3F4843; --label3: #56605A; }
+html[data-visual="relevo"] .banner.amber, html[data-visual="relevo"] .banner.green { color: var(--text); }
+html[data-visual="relevo"] .stat.zero b { color: var(--label2); }
+html[data-visual="relevo"] .stat b { color: var(--text); font-weight: 700; }
+html[data-visual="relevo"] .stat.on { background: var(--coral); box-shadow: var(--dn); }
+html[data-visual="relevo"] .stat.on b, html[data-visual="relevo"] .stat.on span { color: #fff; }
+html[data-visual="relevo"] .stat-grid { align-items: stretch; }
+html[data-visual="relevo"] .stat { min-height: 72px; display: flex; flex-direction: column; justify-content: space-between; }
+html[data-visual="relevo"] ul.lots li small .lot-ed { display: block; margin: 6px 0 0 auto; padding: 12px 0; min-height: 44px; text-align: right; color: var(--accent); }
+html[data-visual="relevo"] ul.lots li small { display: flex; flex-direction: column; align-items: flex-start; }
+html[data-visual="relevo"] main, html[data-visual="relevo"] body { background-color: var(--bg); }
+html[data-visual="relevo"] nav.tabs::after { background: var(--bg); }
+/* "Alterar" em Lotes e links de ação: texto simples, sem relevo de botão */
+html[data-visual="relevo"] .link-btn { background: none; box-shadow: none; border: 0; min-height: 44px; color: var(--accent); }

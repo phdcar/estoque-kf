@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { initLiquid } from './liquid.js';
 import { processPhoto, shelfJpeg } from './lineart.js';
 import { ymd, countStatus, history, isCountWeekday, sinceLastCount } from './schedule.js';
 import { level, isLow, missing, need, shoppingList, shoppingText, itemNote, FORECAST_HORIZON, ORDER_COVER, summary, buy, titleCase, searchProducts, fold, expiryLevel, expiryText, daysToExpiry, EXPIRY_SOON, NO_EXPIRY } from './stock.js';
@@ -13,7 +14,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.22';
+export const APP_VERSION = '0.9.23';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -245,14 +246,15 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
 
 // ---------- navegação ----------
 // visual único do app: Relevo (versão 0.9.22 removeu os visuais Atual e Relevo Claro)
-const COR_TEMA = '#1A1E1C';
+const COR_TEMA = '#DADFDB';
 function applyVisual() {
   const el = document.documentElement;
   el.dataset.visual = 'relevo';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA);
-  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'black-translucent');
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'default');
 }
 applyVisual();
+initLiquid();
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
 function askConfirm(msg) {
   if (document.documentElement.dataset.visual !== 'relevo') return Promise.resolve(confirm(msg));
@@ -890,9 +892,10 @@ const unitSeg = (box, cx, extra = '') => box ? `<span class="useg" role="group" 
 const eqUnits = c => c.cx ? `<span class="eq">${c.units} un</span>` : '';
 function oqRow(g, i, c) {
   const note = i.reason === 'previsao' ? `<b class="fc">Previsão</b> · ${itemNote(i).replace(/, /g, ' · ')}` : cap(itemNote(i)).replace(/, /g, ' · ');
+  const note2 = note.replace(/ideal (\d)/g, '<span class="nw">ideal $1</span>');
   return `<div class="it oi-row ${c.q === 0 ? 'off' : ''}" data-id="${i.id}" data-sup="${esc(g.supplier)}" data-need="${i.need}">
-    <div class="nm"><a href="#produto/${i.id}">${esc(i.name)}<small>${note}${i.perDay ? ` · uso ${rateText(i.perDay)}` : ''}</small></a>
-      ${c.box ? `<div class="uline">${unitSeg(c.box, c.cx, eqUnits(c))}</div>` : ''}</div>
+    <div class="oi-head">${thumbHtml(i)}<div class="nm"><a href="#produto/${i.id}">${esc(i.name)}<small>${note2}${i.perDay ? ` · <span class="nw">uso ${rateText(i.perDay)}</span>` : ''}</small></a>
+      ${c.box ? `<div class="uline">${unitSeg(c.box, c.cx, eqUnits(c))}</div>` : ''}</div></div>
     <div class="qty oq ${c.q !== c.sug ? 'chg' : ''}">
       <button type="button" class="secondary" data-oq="-1" aria-label="Pedir menos ${esc(i.name)}">−</button>
       <label class="ov"><input class="n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${c.q}" aria-label="Quantidade a pedir de ${esc(i.name)}"><span class="of">${oqCap(c.q, c.sug)}</span></label>

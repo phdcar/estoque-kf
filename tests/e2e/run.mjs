@@ -30,7 +30,7 @@ const step = async (name, fn) => {
   catch (e) { console.log('  FALHOU', name, '\n', e); throw e; }
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // WebGL por software: o botão líquido precisa dele também nos testes
 const errors = [];
 const fake = new FakeSupabase();
 async function device(label) {
@@ -70,7 +70,7 @@ async function waitHash(page, prefix) {
   await page.evaluate(() => window.__app.idle());
 }
 // espera a animação de entrada (fade-up) terminar antes de cada captura numerada, senão sai tela apagada
-const shot = async (page, name) => { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+const shot = async (page, name) => { await page.waitForTimeout(1000); await page.addStyleTag({ content: '.toast{display:none!important}' }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 // posição do aviso temporário (toast): a distância até a barra de abas tem de ser a mesma em todas as telas
 const avisoPos = async (page, rotulo) => {
   await page.waitForSelector('.toast', { timeout: 4000 }).catch(() => {});
@@ -540,6 +540,17 @@ try {
     assert.match(await op.textContent('.radar-card .since'), /segunda-feira sem conferência|Estoque conferido hoje|Conferência de hoje pendente|Próxima conferência/);
     console.log('       aviso do radar:', (await op.textContent('.radar-card .since')).replace(/\s+/g, ' ').trim());
     await shot(op, '11-painel-radar');
+    // capturas do padrão de líquidos: fim da rolagem, par − / + pressionado (sem clique, não muda dados), barra de nível e conferência
+    await op.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const el of document.querySelectorAll('main, #app, .view, body > div')) { if (el.scrollHeight > el.clientHeight + 2) el.scrollTop = el.scrollHeight; } });
+    await op.waitForTimeout(400); await shot(op, '40-painel-fim');
+    await op.evaluate(() => { window.scrollTo(0, 0); for (const el of document.querySelectorAll('main, #app, .view, body > div')) el.scrollTop = 0; });
+    await op.evaluate(() => document.querySelector('.qty button')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    await op.waitForTimeout(500); console.log('PROBE', JSON.stringify(await op.evaluate(() => ({ webgl: !!document.createElement('canvas').getContext('webgl'), cvs: document.querySelectorAll('.liquid-cv').length, bars: document.querySelectorAll('html[data-visual="relevo"] .bar').length, q: [...document.querySelectorAll('.qty')].slice(0,2).map(q => ({ btns: q.querySelectorAll('button').length, liq: !!q.__liquid, canvas: !!q.querySelector('canvas'), w: q.clientWidth, h: q.clientHeight, cls: q.className, vis: document.documentElement.dataset.visual })) }))));
+    await shot(op, '41-par-pressionado');
+    await op.evaluate(() => document.querySelector('.qty')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+    await nav(op, '#estoque'); await shot(op, '42-estoque-barra');
+    await nav(op, '#conferencia'); await shot(op, '43-conferencia');
+    await nav(op, '#painel');
     await nav(op, '#estoque/alerta');
     assert.deepEqual(await op.$$eval('#plist li.prod .name', els => els.map(e => e.textContent)), ['Agulha 31G']);
     await shot(op, '12-estoque-filtro-alerta');
