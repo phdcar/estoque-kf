@@ -1682,9 +1682,10 @@ html[data-visual="relevo"] .link-btn { background: none; box-shadow: none; borde
 .radar-card .inc-open { display: grid; grid-template-columns: 44px 1fr 22px; align-items: center; gap: 14px; width: 100%; min-height: 64px; height: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; color: #fff; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .inc-ico-round { width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #D9552F; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(120, 40, 10, .25); }
 .inc-ico-round svg { width: 22px; height: 22px; }
-.inc-text { display: flex; flex-direction: column; min-width: 0; }
+.inc-text { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; min-width: 0; }
 .inc-num { font-size: 34px; font-weight: 700; line-height: 1; }
-.inc-label { font-size: 16px; font-weight: 600; margin-top: 4px; }
+.inc-label { font-size: 16px; font-weight: 600; line-height: 1.2; }
+.inc-text > .inc-why { grid-column: 1 / -1; margin-top: 4px; }
 .inc-why { font-size: 13px; opacity: .95; margin-top: 2px; }
 .inc-ico { position: relative; width: 22px; height: 22px; color: #fff; }
 .inc-ico svg { position: absolute; inset: 0; width: 22px; height: 22px; transition: opacity .32s ease, filter .32s ease, transform .32s ease; }
@@ -1698,7 +1699,7 @@ html[data-visual="relevo"] .link-btn { background: none; box-shadow: none; borde
 .radar-card .inc-fill { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; margin: 16px 0 6px; font-size: 16px; white-space: nowrap; background: #fff !important; color: #C2461F !important; box-shadow: none !important; border: 0; }
 .radar-card .inc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 56px; margin: 0; padding: 10px 0; border: 0; border-top: 1px solid rgba(255, 255, 255, .4); border-radius: 0; background: none; box-shadow: none; color: #fff; text-decoration: none; }
 .inc-sub { font-size: 13px; opacity: .9; }
-.inc-go { font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.inc-go { font-weight: 600; white-space: nowrap; text-decoration: none; }
 .radar-card .inc-hero.open .inc-row { animation: incReveal .32s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
 @keyframes incReveal { from { opacity: 0; clip-path: inset(0 0 100% 0 round 12px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 12px); } }
 .inc-all { display: block; min-height: 48px; line-height: 48px; margin-top: 4px; text-align: center; color: #fff; font-weight: 600; text-decoration: none; }
