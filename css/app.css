@@ -1634,3 +1634,8 @@ html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost)
 html[data-visual="relevo"] .liquid-cv { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; border-radius: inherit; }
 html[data-visual="relevo"] .btn.gold, html[data-visual="relevo"] .btn.gold:hover { background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%); color: #fff; }
 html[data-visual="relevo"] .btn.gold:active { transform: scale(.98); }
+/* líquido em elementos do Painel: barra de nível e par − / + (canvas em js/liquid.js) */
+html[data-visual="relevo"] .bar { position: relative; isolation: isolate; overflow: hidden; }
+html[data-visual="relevo"] .bar > i { opacity: 0; }
+html[data-visual="relevo"] .qty { position: relative; isolation: isolate; }
+html[data-visual="relevo"] .qty > .liquid-cv { z-index: -1; }

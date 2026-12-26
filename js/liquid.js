@@ -52,9 +52,99 @@ function attach(el) {
   size(); kick();
   el.__liquid = true;
 }
+// ---- barra de nível: a água sobe com superfície viva (onda suave na frente do líquido)
+const BAR_FS = `precision mediump float;
+uniform vec2 uRes; uniform float uFill; uniform float uT; uniform vec3 uCol;
+void main(){
+  vec2 p = gl_FragCoord.xy; float r = uRes.y * .5;
+  vec2 q = abs(p - .5 * uRes) - (.5 * uRes - 1.) + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+  float edge = uFill * uRes.x + 2. * sin(p.y * .09 + uT * 3.1) * (1. - abs(p.y / uRes.y - .5) * 1.2) + 1.5 * sin(p.y * .21 - uT * 2.3);
+  float m = smoothstep(.8, -.8, d) * smoothstep(edge + .6, edge - .6, p.x);
+  float hi = smoothstep(4., 0., abs(p.x - edge)) * .35;
+  gl_FragColor = vec4(uCol + hi, m);
+}`;
+// ---- par − / +: uma ponte líquida liga os dois botões quando um deles é pressionado
+const PAIR_FS = `precision mediump float;
+uniform vec2 uRes; uniform vec4 uA; uniform vec4 uB; uniform float uNeck; uniform float uT;
+float circ(vec2 p, vec4 c){ return length(p - c.xy) - c.z; }
+float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+void main(){
+  vec2 p = gl_FragCoord.xy;
+  float d = smin(circ(p, uA), circ(p, uB), 2. + 22. * uNeck);
+  float a = smoothstep(.8, -.8, d) * uNeck;
+  vec3 c = mix(vec3(1., .42, .19), vec3(1., .6, .42), clamp((p.y - uRes.y * .4) / uRes.y, 0., 1.));
+  gl_FragColor = vec4(c, a * .92);
+}`;
+function program(gl, fs, vs = VS) {
+  const pr = gl.createProgram();
+  gl.attachShader(pr, shader(gl, gl.VERTEX_SHADER, vs)); gl.attachShader(pr, shader(gl, gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  return pr;
+}
+function attachBar(el) {
+  if (el.__liquid) return;
+  const cv = document.createElement('canvas'); cv.className = 'liquid-cv'; cv.setAttribute('aria-hidden', 'true');
+  el.prepend(cv);
+  const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true });
+  if (!gl) { cv.remove(); return; }
+  const pr = program(gl, BAR_FS);
+  const uRes = gl.getUniformLocation(pr, 'uRes'), uFill = gl.getUniformLocation(pr, 'uFill'), uT = gl.getUniformLocation(pr, 'uT'), uCol = gl.getUniformLocation(pr, 'uCol');
+  const size = () => { const dpr = Math.min(devicePixelRatio || 1, 3); cv.width = Math.round(el.clientWidth * dpr); cv.height = Math.round(el.clientHeight * dpr); cv.style.width = el.clientWidth + 'px'; cv.style.height = el.clientHeight + 'px'; };
+  const draw = (t) => {
+    const fill = Math.max(0, Math.min(1, parseFloat(el.querySelector('i')?.style.width || '0') / 100));
+    const red = el.classList.contains('red') || el.classList.contains('low') || el.classList.contains('out');
+    const col = red ? [.94, .3, .26] : [1., .42, .19];
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uFill, fill); gl.uniform1f(uT, t / 1000); gl.uniform3f(uCol, col[0], col[1], col[2]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    requestAnimationFrame(draw);
+  };
+  new ResizeObserver(size).observe(el); size(); requestAnimationFrame(draw);
+  el.__liquid = true;
+}
+function attachPair(el) {
+  if (el.__liquid) return;
+  const btns = el.querySelectorAll('button');
+  if (btns.length !== 2) return;
+  const cv = document.createElement('canvas'); cv.className = 'liquid-cv'; cv.setAttribute('aria-hidden', 'true');
+  el.prepend(cv);
+  const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: true });
+  if (!gl) { cv.remove(); return; }
+  const pr = program(gl, PAIR_FS);
+  const uRes = gl.getUniformLocation(pr, 'uRes'), uA = gl.getUniformLocation(pr, 'uA'), uB = gl.getUniformLocation(pr, 'uB'), uNeck = gl.getUniformLocation(pr, 'uNeck'), uT = gl.getUniformLocation(pr, 'uT');
+  let neck = 0, target = 0, raf = 0;
+  const size = () => { const dpr = Math.min(devicePixelRatio || 1, 3); cv.width = Math.round(el.clientWidth * dpr); cv.height = Math.round(el.clientHeight * dpr); cv.style.width = el.clientWidth + 'px'; cv.style.height = el.clientHeight + 'px'; };
+  const centers = () => {
+    const r0 = el.getBoundingClientRect(), dpr = cv.width / Math.max(el.clientWidth, 1), out = [];
+    for (const b of btns) { const r = b.getBoundingClientRect(); out.push([(r.left + r.width / 2 - r0.left) * dpr, cv.height - (r.top + r.height / 2 - r0.top) * dpr, Math.min(r.width, r.height) * .5 * dpr]); }
+    return out;
+  };
+  const draw = (t) => {
+    neck += (target - neck) * .16;
+    const [a, b] = centers();
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(uRes, cv.width, cv.height); gl.uniform4f(uA, ...a, 0); gl.uniform4f(uB, ...b, 0);
+    gl.uniform1f(uNeck, neck); gl.uniform1f(uT, t / 1000);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    raf = (Math.abs(target - neck) > .002 || target > 0) ? requestAnimationFrame(draw) : 0;
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  for (const b of btns) { b.addEventListener('pointerdown', () => { target = 1; kick(); }); }
+  el.addEventListener('pointerup', () => { target = 0; kick(); });
+  el.addEventListener('pointerleave', () => { target = 0; kick(); });
+  new ResizeObserver(() => { size(); kick(); }).observe(el); size(); kick();
+  el.__liquid = true;
+}
 export function initLiquid() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const scan = () => document.querySelectorAll(SEL).forEach(attach);
+  const scan = () => {
+    document.querySelectorAll(SEL).forEach(attach);
+    document.querySelectorAll('html[data-visual="relevo"] .bar').forEach(attachBar);
+    document.querySelectorAll('html[data-visual="relevo"] .qty').forEach(attachPair);
+  };
   scan();
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
 }
