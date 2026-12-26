@@ -14,7 +14,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.27';
+export const APP_VERSION = '0.9.28';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -245,14 +245,17 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
   .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------- navegação ----------
-// visual único do app: Relevo (versão 0.9.22 removeu os visuais Atual e Relevo Claro)
-const COR_TEMA = '#DADFDB';
+// visual único do app: Relevo. O tema é escolha em Ajustes > Aparência: claro (padrão) ou escuro
+const COR_TEMA = { claro: '#DADFDB', escuro: '#1A1E1C' };
+const temaSalvo = () => { try { return localStorage.getItem('kf-tema') === 'escuro' ? 'escuro' : 'claro'; } catch { return 'claro'; } };
 function applyVisual() {
-  const el = document.documentElement;
+  const el = document.documentElement, t = temaSalvo();
   el.dataset.visual = 'relevo';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA);
-  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'default');
+  if (t === 'escuro') el.dataset.tema = 'escuro'; else delete el.dataset.tema;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA[t]);
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', t === 'escuro' ? 'black-translucent' : 'default');
 }
+function setTema(t) { try { localStorage.setItem('kf-tema', t); } catch { /* sem armazenamento: vale só nesta abertura */ } applyVisual(); }
 applyVisual();
 initLiquid();
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
@@ -2292,6 +2295,13 @@ async function viewSettings() {
       <p class="small" id="sync-info"></p>
       <button class="block secondary" id="sync-now">${I.sync}Sincronizar agora</button>
     </div>
+    <h3>Aparência</h3>
+    <div class="card">
+      <div class="seg" id="tema" role="tablist" aria-label="Aparência" style="margin:0">
+        <button type="button" role="tab" data-t="claro" class="seg-b ${temaSalvo() === 'claro' ? 'on' : ''}" aria-selected="${temaSalvo() === 'claro'}">Claro</button>
+        <button type="button" role="tab" data-t="escuro" class="seg-b ${temaSalvo() === 'escuro' ? 'on' : ''}" aria-selected="${temaSalvo() === 'escuro'}">Escuro</button>
+      </div>
+    </div>
     ${isOwner() ? `
     <h3>Código da clínica</h3>
     <div class="card">
@@ -2339,6 +2349,10 @@ async function viewSettings() {
   };
   info();
   $('#sync-now').onclick = async () => { await cloud.requestSync(); info(); toast(syncText(cloud.state)); };
+  document.querySelectorAll('#tema .seg-b').forEach(x => { x.onclick = () => {
+    setTema(x.dataset.t);
+    document.querySelectorAll('#tema .seg-b').forEach(y => { const on = y === x; y.classList.toggle('on', on); y.setAttribute('aria-selected', on); });
+  }; });
   $('#logout').onclick = async () => {
     const n = await cloud.countPending();
     if (n && !await askConfirm(`${n === 1 ? 'Há 1 alteração ainda não enviada' : `Há ${n} alterações ainda não enviadas`}. Se sair agora, ${n === 1 ? 'ela será perdida' : 'elas serão perdidas'}. Sair mesmo assim?`)) return;
