@@ -14,7 +14,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.23';
+export const APP_VERSION = '0.9.24';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -763,21 +763,6 @@ async function viewDashboard() {
     </div>
     ${clockBanner()}${countBanner()}
     ${lateBanner()}
-    ${list.length ? `
-    <h3>Pedido sugerido por fornecedor</h3>
-    <p class="small muted sub-lead">Entra o que está abaixo do mínimo e o que vai acabar em até ${FORECAST_HORIZON} dias no ritmo de uso. Com uso registrado, a quantidade cobre ${ORDER_COVER} dias.</p>
-    <div class="card" id="shop">
-      ${list.map(g => `
-        <div class="supplier">
-          <div class="hd"><b>${esc(g.supplier)}${leadOf(g.supplier) ? `<small>${leadText(leadOf(g.supplier))}</small>` : ''}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
-          ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
-          ${(() => { const o = openOf(g.supplier);
-            return o ? `<a class="order-tag ${lateOf(o) ? 'late' : ''}" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ${lateOf(o) ? `atrasado ${plural(lateOf(o), 'dia', 'dias')}` : 'ver pedido'}</a>`
-              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
-                <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
-        </div>`).join('')}
-      <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
-    </div>` : ''}
 
     <section class="radar-card" aria-label="Radar de estoque">
       <div class="face-tap" aria-hidden="true"><div class="shB"><div class="shP"></div></div></div>
@@ -798,6 +783,22 @@ async function viewDashboard() {
     <h3>Radar · abaixo do mínimo (${alerts.length})</h3>
     ${alerts.length ? `<ul class="list" id="alist">${alerts.map(prodRow).join('')}</ul>`
       : `<div class="card empty">${I.ok}<p>Nenhum produto abaixo do mínimo.</p></div>`}
+
+    ${list.length ? `
+    <h3>Pedido sugerido por fornecedor</h3>
+    <p class="small muted sub-lead">Entra o que está abaixo do mínimo e o que vai acabar em até ${FORECAST_HORIZON} dias no ritmo de uso. Com uso registrado, a quantidade cobre ${ORDER_COVER} dias.</p>
+    <div class="card" id="shop">
+      ${list.map(g => `
+        <div class="supplier">
+          <div class="hd"><b>${esc(g.supplier)}${leadOf(g.supplier) ? `<small>${leadText(leadOf(g.supplier))}</small>` : ''}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
+          ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
+          ${(() => { const o = openOf(g.supplier);
+            return o ? `<a class="order-tag ${lateOf(o) ? 'late' : ''}" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ${lateOf(o) ? `atrasado ${plural(lateOf(o), 'dia', 'dias')}` : 'ver pedido'}</a>`
+              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
+                <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
+        </div>`).join('')}
+      <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
+    </div>` : ''}
 
     ${exp.length ? `<h3>Validade · vencidos e a vencer (${exp.length})</h3><ul class="list" id="elist">${exp.map(prodRow).join('')}</ul>` : ''}
 
