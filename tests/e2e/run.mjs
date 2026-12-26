@@ -541,9 +541,9 @@ try {
     console.log('       aviso do radar:', (await op.textContent('.radar-card .since')).replace(/\s+/g, ' ').trim());
     await shot(op, '11-painel-radar');
     // capturas do padrão de líquidos: fim da rolagem, par − / + pressionado (sem clique, não muda dados), barra de nível e conferência
-    await op.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = m.scrollHeight; });
+    await op.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const el of document.querySelectorAll('main, #app, .view, body > div')) { if (el.scrollHeight > el.clientHeight + 2) el.scrollTop = el.scrollHeight; } });
     await op.waitForTimeout(400); await shot(op, '40-painel-fim');
-    await op.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; });
+    await op.evaluate(() => { window.scrollTo(0, 0); for (const el of document.querySelectorAll('main, #app, .view, body > div')) el.scrollTop = 0; });
     await op.evaluate(() => document.querySelector('.qty button')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
     await op.waitForTimeout(500); console.log('PROBE', JSON.stringify(await op.evaluate(() => ({ webgl: !!document.createElement('canvas').getContext('webgl'), cvs: document.querySelectorAll('.liquid-cv').length, bars: document.querySelectorAll('html[data-visual="relevo"] .bar').length, q: [...document.querySelectorAll('.qty')].slice(0,2).map(q => ({ btns: q.querySelectorAll('button').length, liq: !!q.__liquid, canvas: !!q.querySelector('canvas'), w: q.clientWidth, h: q.clientHeight, cls: q.className, vis: document.documentElement.dataset.visual })) }))));
     await shot(op, '41-par-pressionado');

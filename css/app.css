@@ -1648,3 +1648,11 @@ html[data-visual="relevo"] .qty > .liquid-cv { z-index: -1; }
 /* mais coral e relevo mais marcado (pedido do Carlos, 26/12): títulos de seção e links em coral */
 html[data-visual="relevo"] h3 { color: var(--accent); }
 html[data-visual="relevo"] a:not(.back) { color: var(--accent); }
+
+/* aviso de pendência: relevo marcado, coral na faixa de atenção (pedido de 26/12) */
+html[data-visual="relevo"] .banner.red { box-shadow: var(--up); background: var(--bg); }
+html[data-visual="relevo"] .banner.red::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: var(--accent); }
+html[data-visual="relevo"] .banner { position: relative; }
+/* pílula da aba ativa: elevada e em coral */
+html[data-visual="relevo"] nav.tabs a.on::before { box-shadow: var(--up); }
+html[data-visual="relevo"] nav.tabs a.on { color: var(--accent); font-weight: 700; }
