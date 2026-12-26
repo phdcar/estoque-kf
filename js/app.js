@@ -14,7 +14,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.24';
+export const APP_VERSION = '0.9.25';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -308,7 +308,7 @@ function renderChrome(r) {
     ...(isOwner() ? [['historico', I.calendar, 'Relatórios']] : []),
     ['ajustes', I.gear, 'Ajustes'],
   ];
-  const active = k => r.name === k || (k === 'estoque' && ['produto', 'novo', 'editar', 'codigo'].includes(r.name)) || (k === 'historico' && r.name === 'precos') || (k === 'painel' && r.name === 'pedido') || (k === 'ajustes' && r.name === 'fornecedores');
+  const active = k => r.name === k || (k === 'estoque' && ['produto', 'novo', 'editar', 'codigo'].includes(r.name)) || (k === 'historico' && r.name === 'precos') || (k === 'painel' && (r.name === 'pedido' || (r.name === 'precos' && !isOwner()))) || (k === 'ajustes' && r.name === 'fornecedores');
   tabs.innerHTML = items.map(([k, ico, label, badge]) =>
     `<a href="#${k}" class="${active(k) ? 'on' : ''} ${lk && k !== 'conferencia' ? 'disabled' : ''}" data-tab="${k}"
       ${active(k) ? 'aria-current="page"' : ''}>${ico}${label}${badge ? `<span class="dot">${badge}</span>` : ''}</a>`).join('');
@@ -349,6 +349,7 @@ async function doRender() {
     window.scrollTo(0, 0);
   }
   swipeDir = '';
+  if (r.name !== 'painel') main().classList.remove('inc-staged');
   switch (r.name) {
     case 'novo': return viewForm(null);
     case 'editar': return viewForm(r.arg);
@@ -358,7 +359,7 @@ async function doRender() {
     case 'estoque': return viewList(r.arg);
     case 'conferencia': return viewCount();
     case 'historico': return isOwner() ? viewHistory() : viewDashboard();
-    case 'precos': return isOwner() ? viewPrices() : viewDashboard();
+    case 'precos': return viewPrices();
     case 'ajustes': return viewSettings();
     case 'fornecedores': return viewSuppliers(decodeURIComponent(r.arg || ''));
     default: return viewDashboard();
@@ -729,6 +730,10 @@ async function refreshDrops() {
 }
 
 // ---------- tela: painel (radar) ----------
+const FOCO = { 'fornecedor': 'fn', 'categoria': 'ct', 'estoque mínimo': 'mn', 'validade': 'vl', 'preço': 'pr' }; // campo que falta, por motivo
+let pendingFocus = null; // campo a destacar ao abrir o cadastro vindo do cartão de incompleto
+document.addEventListener('click', e => { const a = e.target.closest?.('.inc-row'); if (a) pendingFocus = a.dataset.focus || null; }, true);
+let incOpen = false; // cartão de cadastro incompleto aberto (persiste entre desenhos do Painel)
 async function viewDashboard() {
   const sm = summary(S.products, now());
   const exp = S.products.filter(p => ['vencido', 'vence-logo'].includes(expiryLevel(p, now()))).sort((a, b) => daysToExpiry(a, now()) - daysToExpiry(b, now()) || byName(a, b));
@@ -813,18 +818,23 @@ async function viewDashboard() {
     ${atn.length ? `<h3>No limite (${atn.length})</h3><ul class="list" id="wlist">${atn.map(prodRow).join('')}</ul>` : ''}
 
     ${inc.length ? `
-    <h3>Cadastro incompleto (${inc.length})</h3>
-    <div class="card small">
-      <p style="margin-top:0" class="muted">Sem o estoque mínimo o radar não consegue vigiar o produto. Complete os dados destes itens:</p>
-      ${inc.slice(0, 8).map(p => `<a class="it" style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none" href="#editar/${p.id}">
-        <span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span style="color:var(--gold-ink);font-weight:500">Completar</span></a>`).join('')}
-      ${inc.length > 8 ? `<a class="btn secondary block" style="margin-top:8px" href="#estoque/incompleto">Ver todos (${inc.length})</a>` : ''}
+    <h3 data-inc>Cadastro incompleto (${inc.length})</h3>
+    <div class="card small inc-card${incOpen ? ' open' : ''}" id="inc-card">
+      <button type="button" class="inc-open" id="inc-toggle" aria-expanded="${incOpen ? 'true' : 'false'}" aria-controls="inc-body"><span class="inc-title">${stockValue(S.products).missing ? plural(stockValue(S.products).missing, 'produto sem preço cadastrado', 'produtos sem preço cadastrado') : `Faltam dados em ${plural(inc.length, 'produto', 'produtos')}`}</span><span class="inc-ico" aria-hidden="true"><svg class="ic-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ic-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+      <div class="inc-body" id="inc-body"><div class="inc-inner">
+        ${stockValue(S.products).missing ? `<p class="muted inc-why">Sem preço, o valor do estoque fica incompleto.</p><a class="btn secondary block fill-prices" href="#precos">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
+        ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i}" data-focus="${FOCO[missing(p)[0]] || 'fn'}" href="#editar/${p.id}"><span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span class="inc-go">Completar</span></a>`).join('')}
+        ${inc.length > 8 ? `<a class="inc-all" href="#estoque/incompleto">Ver lista completa (${inc.length}) ›</a>` : ''}
+      </div></div>
     </div>` : ''}
     ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
     ${pushCard()}
     <p class="foot">Clínica KF · Estoque ${APP_VERSION}</p>`;
   for (const l of [$('#alist'), $('#wlist'), $('#elist')]) if (l) bindQty(l);
   bindPushCard();
+  const incT = $('#inc-toggle');
+  if (incT) incT.onclick = () => { incOpen = !incOpen; $('#inc-card').classList.toggle('open', incOpen); incT.setAttribute('aria-expanded', String(incOpen)); main().classList.toggle('inc-staged', incOpen); };
+  main().classList.toggle('inc-staged', incOpen && inc.length > 0);
   refreshDrops();
   $$('[data-order]').forEach(b => b.onclick = async () => {
     const g = list.find(x => x.supplier === b.dataset.order);
@@ -1690,6 +1700,13 @@ async function viewForm(id) {
     if (field) $('#' + field).focus({ preventScroll: true });
     (anchor || el).scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
+  if (pendingFocus) {
+    const f = pendingFocus; pendingFocus = null;
+    const lab = document.querySelector(`#f label[for="${f}"]`), inp = $('#' + f);
+    if (lab) lab.classList.add('need-l');
+    if (inp) inp.classList.add('need');
+    requestAnimationFrame(() => { const el = lab || inp; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 220, behavior: 'smooth' }); });
+  }
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const name = titleCase($('#nm').value.trim().replace(/\s+/g, ' '));
@@ -2152,7 +2169,7 @@ async function viewPrices() {
   const fmt = v => v == null ? '' : Number(v).toFixed(2).replace('.', ',');
   const hasHist = p => priceHistory(S.moves, p.id).length > 0;
   main().innerHTML = `
-    <a href="#historico" class="back">${I.back}Relatórios</a>
+    <a href="${isOwner() ? '#historico' : '#painel'}" class="back">${I.back}${isOwner() ? 'Relatórios' : 'Painel'}</a>
     <div class="eyebrow">Custo do estoque</div>
     <h2>Preços dos produtos</h2>
     <div class="card price-sum" id="psum"></div>

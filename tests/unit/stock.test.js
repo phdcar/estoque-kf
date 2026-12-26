@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { level, isLow, missing, need, shoppingList, shoppingText, summary, expiryLevel, expiryText, daysToExpiry } from '../../js/stock.js';
 
-const P = (name, quantity, min, supplier = 'Cremer', category = 'Insumos', expiry = 'ND') => ({ id: name, name, quantity, min, supplier, category, expiry });
+const P = (name, quantity, min, supplier = 'Cremer', category = 'Insumos', expiry = 'ND', price = 1) => ({ id: name, name, quantity, min, supplier, category, expiry, price });
 
 test('nível no radar', () => {
   assert.equal(level(P('a', 0, 5)), 'esgotado');
@@ -27,6 +27,8 @@ test('campos obrigatórios', () => {
   assert.deepEqual(missing(P('a', 1, 2)), []);
   assert.deepEqual(missing(P('a', 1, 0, '', ' ', '')), ['fornecedor', 'categoria', 'estoque mínimo', 'validade']);
   assert.deepEqual(missing(P('a', 1, 2, 'X', 'Y', '2027-01-01')), []);
+  assert.deepEqual(missing(P('a', 1, 2, 'X', 'Y', 'ND', null)), ['preço']);
+  assert.deepEqual(missing(P('a', 1, 2, 'X', 'Y', 'ND', 0)), []);
 });
 
 test('lista de compras por fornecedor', () => {
