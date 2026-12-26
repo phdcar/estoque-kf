@@ -1656,3 +1656,19 @@ html[data-visual="relevo"] .banner { position: relative; }
 /* pílula da aba ativa: elevada e em coral */
 html[data-visual="relevo"] nav.tabs a.on::before { box-shadow: var(--up); }
 html[data-visual="relevo"] nav.tabs a.on { color: var(--accent); font-weight: 700; }
+
+/* revisão de 26/12 (coordenação): contraste, toque, faixa de fundo, filtros e Lotes */
+html[data-visual="relevo"] { --amber: #8A5A12; --green: #2F6B4F; --red: #B3261E; --label2: #3F4843; --label3: #56605A; }
+html[data-visual="relevo"] .banner.amber, html[data-visual="relevo"] .banner.green { color: var(--text); }
+html[data-visual="relevo"] .stat.zero b { color: var(--label2); }
+html[data-visual="relevo"] .stat b { color: var(--text); font-weight: 700; }
+html[data-visual="relevo"] .stat.on { background: var(--coral); box-shadow: var(--dn); }
+html[data-visual="relevo"] .stat.on b, html[data-visual="relevo"] .stat.on span { color: #fff; }
+html[data-visual="relevo"] .stat-grid { align-items: stretch; }
+html[data-visual="relevo"] .stat { min-height: 72px; display: flex; flex-direction: column; justify-content: space-between; }
+html[data-visual="relevo"] ul.lots li small .lot-ed { display: block; margin: 6px 0 0 auto; padding: 12px 0; min-height: 44px; text-align: right; color: var(--accent); }
+html[data-visual="relevo"] ul.lots li small { display: flex; flex-direction: column; align-items: flex-start; }
+html[data-visual="relevo"] main, html[data-visual="relevo"] body { background-color: var(--bg); }
+html[data-visual="relevo"] nav.tabs::after { background: var(--bg); }
+/* "Alterar" em Lotes e links de ação: texto simples, sem relevo de botão */
+html[data-visual="relevo"] .link-btn { background: none; box-shadow: none; border: 0; min-height: 44px; color: var(--accent); }

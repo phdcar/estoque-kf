@@ -894,7 +894,7 @@ function oqRow(g, i, c) {
   const note = i.reason === 'previsao' ? `<b class="fc">Previsão</b> · ${itemNote(i).replace(/, /g, ' · ')}` : cap(itemNote(i)).replace(/, /g, ' · ');
   const note2 = note.replace(/ideal (\d)/g, '<span class="nw">ideal $1</span>');
   return `<div class="it oi-row ${c.q === 0 ? 'off' : ''}" data-id="${i.id}" data-sup="${esc(g.supplier)}" data-need="${i.need}">
-    <div class="oi-head">${thumbHtml(i)}<div class="nm"><a href="#produto/${i.id}">${esc(i.name)}<small>${note2}${i.perDay ? ` · uso ${rateText(i.perDay)}` : ''}</small></a>
+    <div class="oi-head">${thumbHtml(i)}<div class="nm"><a href="#produto/${i.id}">${esc(i.name)}<small>${note2}${i.perDay ? ` · <span class="nw">uso ${rateText(i.perDay)}</span>` : ''}</small></a>
       ${c.box ? `<div class="uline">${unitSeg(c.box, c.cx, eqUnits(c))}</div>` : ''}</div></div>
     <div class="qty oq ${c.q !== c.sug ? 'chg' : ''}">
       <button type="button" class="secondary" data-oq="-1" aria-label="Pedir menos ${esc(i.name)}">−</button>

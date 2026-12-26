@@ -17,7 +17,8 @@ void main(){
   d = smin(d, g, .18 * (.4 + uPress));
   float a = smoothstep(.006, -.006, d);
   vec3 c = mix(vec3(1., .42, .19), vec3(1., .54, .32), clamp(.5 - p.y + .2, 0., 1.));
-  float hi = smoothstep(.22, .0, length(p - vec2(-.12, .26)) - .14) * .5;
+  // brilho só como menisco fino na borda de cima, fora do texto
+  float hi = smoothstep(.03, .0, abs(d + .016)) * step(.1, p.y) * .55;
   gl_FragColor = vec4(c + hi * vec3(1.), a);
 }`;
 function shader(gl, type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
