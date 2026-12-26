@@ -596,7 +596,7 @@ nav.tabs a::after { top: 6px; }
 .search-row > span { flex: 1; }
 .bc-row { display: flex; gap: 8px; }
 .bc-row input { min-width: 0; flex: 1; }
-.lot-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; border: 1px dashed rgba(205,178,126,.4); color: #E9E3D8; font-size: 14px; }
+.lot-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; border: 1px dashed rgba(205,178,126,.4); color: var(--label2, #E9E3D8); font-size: 14px; }
 .lot-note svg { width: 18px; height: 18px; color: var(--gold); flex: none; margin-top: 2px; }
 .count-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0 4px; }
 li.count-item.flash { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(205,178,126,.5), 0 0 24px rgba(205,178,126,.3); transition: box-shadow .3s; }
@@ -1611,11 +1611,6 @@ html[data-visual="relevo"] button.block:not(.secondary):not(.danger):not(.ghost)
 html[data-visual="relevo"] .liquid-cv { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; border-radius: inherit; }
 html[data-visual="relevo"] .btn.gold, html[data-visual="relevo"] .btn.gold:hover { background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%); color: #fff; }
 html[data-visual="relevo"] .btn.gold:active { transform: scale(.98); }
-/* líquido em elementos do Painel: barra de nível e par − / + (canvas em js/liquid.js) */
-html[data-visual="relevo"] .bar { position: relative; isolation: isolate; overflow: hidden; }
-html[data-visual="relevo"] .bar > i { opacity: 0; }
-html[data-visual="relevo"] .qty { position: relative; isolation: isolate; }
-html[data-visual="relevo"] .qty > .liquid-cv { z-index: -1; }
 /* pedido sugerido: ícone do produto à esquerda do nome; "ideal 1" não quebra no meio */
 .oi-head { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
 .oi-head .thumb { flex: none; }
@@ -1718,3 +1713,153 @@ html[data-visual="relevo"][data-tema="escuro"] {
 }
 html[data-visual="relevo"][data-tema="escuro"] .overlay { background: rgba(26,30,28,.82); }
 html[data-visual="relevo"][data-tema="escuro"] .hold-ov { background: rgba(26,30,28,.84); }
+
+
+/* =====================================================================
+   0.9.29 · Linha enxuta de produto, ajuste de quantidade em três tempos (abrir, ajustar, confirmar)
+   e dobras do Painel. Tudo em CSS puro: vale em listas longas, no claro e no escuro.
+   ===================================================================== */
+html[data-visual="relevo"] { --q-track: #C9D2CD; --q-ok: linear-gradient(100deg, #8FBDE6, #5E97CC); }
+html[data-visual="relevo"][data-tema="escuro"] { --q-track: #0F1311; --q-ok: linear-gradient(100deg, #A9D3F5, #7FB4E3); }
+
+html[data-visual="relevo"] ul.list:is(#plist, #alist, #elist) { gap: 0; }
+html[data-visual="relevo"][data-tema="escuro"] li.prod .level .st.green { color: #8FD0AE; }
+html[data-visual="relevo"][data-tema="escuro"] li.prod .level .st.amber, html[data-visual="relevo"][data-tema="escuro"] li.prod .level .miss { color: #EBCB8B; }
+html[data-visual="relevo"][data-tema="escuro"] li.prod .level .st.red, html[data-visual="relevo"][data-tema="escuro"] li.prod.low .qpill .n { color: #FF9488 !important; }
+html[data-visual="relevo"][data-tema="escuro"] .fold.red .fold-n { color: #FF9488; }
+html[data-visual="relevo"][data-tema="escuro"] .fold.amber .fold-n { color: #EBCB8B; }
+html[data-visual="relevo"] ul.list > li.prod {
+  display: grid !important; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: none;
+  align-items: center; column-gap: 14px; row-gap: 0; padding: 12px 0 !important; position: relative;
+  transition: opacity .3s ease; transform: none !important; scroll-margin: 96px 0 132px;
+}
+html[data-visual="relevo"] li.prod > a.th { grid-area: auto; align-self: center; position: relative; display: block; width: 44px; height: 44px; }
+html[data-visual="relevo"] li.prod .thumb { width: 44px; height: 44px; border-radius: 12px; display: block; }
+html[data-visual="relevo"] li.prod > a.th > .ping { position: absolute; top: -3px; left: -3px; right: auto; width: 10px; height: 10px; z-index: 2; }
+html[data-visual="relevo"] li.prod .info { display: block; grid-area: auto; min-width: 0; }
+html[data-visual="relevo"] li.prod .name { grid-area: auto; display: block; font-size: 15.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: auto; }
+html[data-visual="relevo"] li.prod .level { grid-area: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin: 6px 0 0 !important; padding: 0 !important; min-height: 18px; }
+html[data-visual="relevo"] li.prod .level .st { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--label2); white-space: nowrap; }
+html[data-visual="relevo"] li.prod .level .st.green { color: var(--green); }
+html[data-visual="relevo"] li.prod .level .st.amber { color: var(--amber); }
+html[data-visual="relevo"] li.prod .level .st.red { color: var(--red); }
+html[data-visual="relevo"] li.prod .level .miss { font-size: 12.5px; font-weight: 500; line-height: 1.3; color: var(--amber); white-space: nowrap; }
+html[data-visual="relevo"] li.prod .level .pill { font-size: 11.5px; padding: 2px 8px; }
+/* barra de nível: trilho afundado e líquido com brilho, sem canvas */
+html[data-visual="relevo"] li.prod .bar { flex: 0 0 52px; width: 52px; max-width: none; height: 6px; border-radius: 3px; position: relative; overflow: visible;
+  background: var(--q-track); box-shadow: inset 1px 1px 2px rgba(0,0,0,.22); }
+html[data-visual="relevo"] li.prod .bar > i { opacity: 1; min-width: 6px; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255,255,255,.5); transition: width .4s cubic-bezier(.2,.7,.2,1); }
+html[data-visual="relevo"] li.prod .bar.ideal > i { background: var(--q-ok); }
+html[data-visual="relevo"] li.prod .bar.amber > i { background: linear-gradient(100deg, #FFC04D, #F29A2E); }
+html[data-visual="relevo"] li.prod .bar.red > i { background: linear-gradient(100deg, #F0705F, #D64535); }
+html[data-visual="relevo"] li.prod[data-level="esgotado"] .bar { background: var(--q-track); }
+
+/* quantidade: um botão só, do tamanho do dedo; tocar abre o ajuste na própria linha */
+html[data-visual="relevo"] li.prod .qpill {
+  appearance: none; -webkit-appearance: none; border: 0; margin: 0; font: inherit; color: var(--text); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 62px; width: auto; height: 50px; min-height: 50px; padding: 0 10px; border-radius: 17px;
+  background: var(--bg); box-shadow: var(--ups);
+  transition: transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease;
+}
+html[data-visual="relevo"] li.prod .qpill .n { display: block; font-size: 20px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; min-width: 0; width: auto; transition: color .25s; }
+html[data-visual="relevo"] li.prod .qpill .of { display: block; font-size: 11.5px; font-weight: 500; line-height: 1.2; margin-top: 2px; color: var(--label2); white-space: nowrap; }
+html[data-visual="relevo"] li.prod .qpill:active { transform: scale(.94); box-shadow: var(--dns); }
+html[data-visual="relevo"] li.prod.low .qpill .n { color: var(--red) !important; }
+html[data-visual="relevo"] li.prod.editing .qpill { box-shadow: var(--dns); }
+html[data-visual="relevo"] li.prod.editing .qpill .n { color: var(--coral) !important; }
+html[data-visual="relevo"] li.prod .qpill.pulse { animation: qPulse 1s ease-out 1; }
+html[data-visual="relevo"] li.prod .qpill.pulse .n { animation: qPop .5s cubic-bezier(.3,1.6,.5,1) 1; }
+@keyframes qPulse { 0% { box-shadow: 0 0 0 0 rgba(255,107,48,.6), var(--ups); } 100% { box-shadow: 0 0 0 16px rgba(255,107,48,0), var(--ups); } }
+@keyframes qPop { 0% { transform: scale(.7); filter: blur(2px); color: var(--coral); } 100% { transform: none; filter: none; } }
+
+/* palco: a linha em ajuste fica em foco e as outras recuam */
+html[data-visual="relevo"] ul.list.q-staged > li.prod:not(.editing) { opacity: .34; }
+
+/* o ajuste se abre a partir da própria linha */
+html[data-visual="relevo"] li.prod > .qed { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; margin: 0 -14px;
+  transition: grid-template-rows .34s cubic-bezier(.2,.7,.2,1), opacity .26s ease; }
+html[data-visual="relevo"] li.prod > .qed.open { grid-template-rows: 1fr; opacity: 1; }
+html[data-visual="relevo"] li.prod > .qed.still { transition: none; }
+html[data-visual="relevo"] .qed-in { overflow: hidden; min-height: 0; min-width: 0; }
+html[data-visual="relevo"] .qed-pad { padding: 18px 14px 8px; }
+html[data-visual="relevo"] .qed-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; align-items: center; gap: 14px; }
+html[data-visual="relevo"] .qed .qed-b {
+  appearance: none; -webkit-appearance: none; border: 0; padding: 0; margin: 0; width: 58px; height: 58px; min-height: 58px; border-radius: 50%;
+  background: var(--bg); color: var(--text); box-shadow: var(--ups); font: inherit; font-size: 30px; font-weight: 400; line-height: 1;
+  display: grid; place-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: transform .16s cubic-bezier(.2,.7,.2,1), box-shadow .2s ease, opacity .25s ease, color .2s;
+}
+html[data-visual="relevo"] .qed .qed-b:active { transform: scale(.9); box-shadow: var(--dns); color: var(--coral); }
+html[data-visual="relevo"] .qed .qed-b.end { opacity: .38; }
+html[data-visual="relevo"] .qed .qed-v {
+  appearance: none; -webkit-appearance: none; width: 100%; height: 64px; min-height: 64px; margin: 0; padding: 0 8px; border: 0; border-radius: 22px;
+  background: var(--bg); box-shadow: var(--dn); color: var(--text); caret-color: var(--coral);
+  font: inherit; font-size: 34px; font-weight: 700; line-height: 64px; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+}
+html[data-visual="relevo"] .qed .qed-v:focus { outline: none; box-shadow: var(--dn), 0 0 0 2px var(--coral); }
+html[data-visual="relevo"] .qed .qed-v.up { animation: qUp .22s cubic-bezier(.2,.7,.2,1) 1; }
+html[data-visual="relevo"] .qed .qed-v.down { animation: qDown .22s cubic-bezier(.2,.7,.2,1) 1; }
+html[data-visual="relevo"] .qed .qed-v.bump { animation: qBump .42s cubic-bezier(.3,.7,.3,1) 1; }
+@keyframes qUp { 0% { text-indent: 0; filter: blur(3px); opacity: .35; padding-top: 12px; } 100% { filter: none; opacity: 1; padding-top: 0; } }
+@keyframes qDown { 0% { filter: blur(3px); opacity: .35; padding-bottom: 12px; } 100% { filter: none; opacity: 1; padding-bottom: 0; } }
+@keyframes qBump { 0% { transform: none; } 25% { transform: translateX(-9px); } 55% { transform: translateX(5px); } 80% { transform: translateX(-2px); } 100% { transform: none; } }
+/* nível previsto: o líquido sobe ou desce enquanto o número muda; o traço marca o mínimo */
+html[data-visual="relevo"] .qed-lv { position: relative; height: 8px; border-radius: 4px; margin: 20px 4px 24px; background: var(--q-track); box-shadow: inset 1px 1px 2px rgba(0,0,0,.22); }
+html[data-visual="relevo"] .qed-lv > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--q-ok); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+  transition: width .32s cubic-bezier(.2,.7,.2,1), background-color .3s; }
+html[data-visual="relevo"] .qed-lv.amber > i { background: linear-gradient(100deg, #FFC04D, #F29A2E); }
+html[data-visual="relevo"] .qed-lv.red > i { background: linear-gradient(100deg, #F0705F, #D64535); }
+html[data-visual="relevo"] .qed-lv > b { position: absolute; left: 50%; top: -4px; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--label3); }
+html[data-visual="relevo"] .qed-lv > span { position: absolute; left: 50%; top: 15px; transform: translateX(-50%); font-size: 11.5px; font-weight: 500; line-height: 1; color: var(--label2); white-space: nowrap; }
+html[data-visual="relevo"] .qed-sum { margin: 16px 0 0; text-align: center; font-size: 14px; line-height: 1.35; color: var(--label2); min-height: 19px; }
+html[data-visual="relevo"] .qed-sum b { font-weight: 700; color: var(--text); }
+html[data-visual="relevo"] .qed-act { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; margin-top: 16px; }
+html[data-visual="relevo"] .qed-act button { appearance: none; -webkit-appearance: none; width: 100%; min-height: 52px; margin: 0; padding: 0 12px; border: 0; border-radius: 999px; font: inherit; font-size: 15.5px; font-weight: 600; white-space: nowrap; }
+html[data-visual="relevo"] .qed-act .qed-ok {
+  background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%); color: #fff;
+  box-shadow: 0 8px 18px rgba(255,107,48,.28), inset 2px 3px 6px rgba(255,255,255,.45), inset -3px -4px 8px rgba(160,40,0,.22);
+  transition: transform .2s ease, box-shadow .3s ease, background .3s ease, color .3s ease;
+}
+html[data-visual="relevo"] .qed-act .qed-ok:active { transform: scale(.97); }
+html[data-visual="relevo"] .qed-act .qed-ok:disabled { background: var(--bg); color: var(--label3); box-shadow: var(--dns); opacity: 1; }
+
+/* dobras do Painel: título com número; o conteúdo se abre no lugar */
+html[data-visual="relevo"] .fold { margin: 0 0 16px; }
+html[data-visual="relevo"] .fold .fold-h {
+  appearance: none; -webkit-appearance: none; width: 100%; display: flex; align-items: center; gap: 14px; margin: 0; padding: 12px 18px 12px 14px; min-height: 68px;
+  background: var(--bg); color: var(--text); border: 0; border-radius: 24px; box-shadow: var(--up); font: inherit; text-align: left; cursor: pointer;
+  transition: transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease;
+}
+html[data-visual="relevo"] .fold .fold-h:active { transform: scale(.985); box-shadow: var(--ups); }
+html[data-visual="relevo"] .fold-n { flex: none; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 22px; box-shadow: var(--dns); display: grid; place-items: center;
+  font-size: 18px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--coral); }
+html[data-visual="relevo"] .fold.red .fold-n { color: var(--red); }
+html[data-visual="relevo"] .fold.amber .fold-n { color: var(--amber); }
+html[data-visual="relevo"] .fold-t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 16px; font-weight: 600; line-height: 1.25; }
+html[data-visual="relevo"] .fold-t small { font-size: 12.5px; font-weight: 400; line-height: 1.3; color: var(--label2); margin-top: 2px; }
+html[data-visual="relevo"] .fold-c { flex: none; width: 20px; height: 20px; color: var(--label3); transition: transform .34s cubic-bezier(.2,.7,.2,1); }
+html[data-visual="relevo"] .fold.open .fold-c { transform: rotate(180deg); }
+html[data-visual="relevo"] .fold-b { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; transition: grid-template-rows .36s cubic-bezier(.2,.7,.2,1); }
+html[data-visual="relevo"] .fold.open .fold-b { grid-template-rows: 1fr; }
+html[data-visual="relevo"] .fold-in { overflow: hidden; min-height: 0; min-width: 0; visibility: hidden; margin: 0 -18px; transition: visibility .36s; }
+html[data-visual="relevo"] .fold.open .fold-in { visibility: visible; }
+html[data-visual="relevo"] .fold-pad { padding: 16px 18px 12px; }
+/* onde o navegador permite, corta só na vertical: a sombra dos cartões não é cortada dos lados */
+@supports (overflow: clip) {
+  html[data-visual="relevo"] .fold-in { overflow-x: visible; overflow-y: clip; margin: 0; }
+  html[data-visual="relevo"] .fold-pad { padding: 16px 0 12px; }
+  html[data-visual="relevo"] li.prod > .qed { margin: 0; }
+  html[data-visual="relevo"] .qed-in { overflow-x: visible; overflow-y: clip; }
+  html[data-visual="relevo"] .qed-pad { padding: 18px 0 8px; }
+}
+html[data-visual="relevo"] .fold-pad > :last-child { margin-bottom: 14px; }
+html[data-visual="relevo"] .fold-pad > .sub-lead { margin: 0 4px 14px; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-visual="relevo"] li.prod > .qed, html[data-visual="relevo"] .fold-b, html[data-visual="relevo"] .fold-in, html[data-visual="relevo"] .fold-c,
+  html[data-visual="relevo"] .qed-lv > i, html[data-visual="relevo"] li.prod .bar > i { transition: none; }
+  html[data-visual="relevo"] .qed .qed-v, html[data-visual="relevo"] li.prod .qpill.pulse, html[data-visual="relevo"] li.prod .qpill.pulse .n { animation: none; }
+}
+/* previsão "acaba hoje / em N dias" legível no claro (antes, rosa claro sobre fundo claro) */
+html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.red-soft { color: var(--red); }
+html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.fc.amber { color: var(--amber); }

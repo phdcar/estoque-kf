@@ -33,11 +33,21 @@ const step = async (name, fn) => {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // WebGL por software: o botão líquido precisa dele também nos testes
 const errors = [];
 const fake = new FakeSupabase();
+// quantidade (versão 0.9.29): abrir o ajuste na linha, tocar + ou − e confirmar; n positivo entra, negativo sai
+async function qty(li, n) {
+  const pg = li.page();
+  await li.locator('[data-qopen]').click();
+  for (let i = 0; i < Math.abs(n); i++) await li.locator(`.qed [data-act=${n > 0 ? 'inc' : 'dec'}]`).click();
+  await li.locator('[data-qok]').click();
+  await pg.waitForFunction(() => !document.querySelector('.qed'));
+  await pg.evaluate(() => window.__app.idle());
+}
+
 async function device(label) {
   const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
   await fake.attach(ctx);
   // o relógio é conferido só no passo próprio (hora de teste muda o relógio do celular); por isso a tolerância começa infinita
-  await ctx.addInitScript(url => { window.__KF_CONFIG = { url, key: 'chave-anon-de-teste', realtime: false, pollSeconds: 3, clockToleranceMs: Infinity }; }, FAKE_URL);
+  await ctx.addInitScript(url => { window.__KF_CONFIG = { url, key: 'chave-anon-de-teste', realtime: false, pollSeconds: 3, clockToleranceMs: Infinity, foldsOpen: true }; }, FAKE_URL);
   // KF_VISUAL=relevo roda toda a bateria com o visual Relevo ligado; sem a variável, a bateria roda no Atual (os testes de cor são do Atual)
   await ctx.addInitScript(v => { try { localStorage.setItem('kf-visual', v); } catch { /* ignore */ } }, process.env.KF_VISUAL || 'atual');
   // no Relevo a confirmação é "segurar para confirmar": o teste segura o botão sozinho e guarda o aviso em __askLog
@@ -149,7 +159,7 @@ try {
     await shot(op, '01-entrar');
     await signup(op, { name: 'Carlos', email: 'dono@teste.kf' });
     await waitHash(op, '#painel');
-    await op.getByText('Nenhum produto abaixo do mínimo.').waitFor();
+    await op.waitForSelector('.radar-card #radar-n'); assert.equal(await op.textContent('#radar-n'), '0'); assert.equal(await op.locator('.fold').count(), 0);
     assert.match(await op.textContent('#who'), /Carlos · Dono/);
   });
   await step('dono define início e prazo da conferência e vê o código da clínica', async () => {
@@ -280,12 +290,20 @@ try {
 
   await step('botões + e − atualizam e tiram/colocam o vermelho', async () => {
     const li = () => page.locator('li.prod', { hasText: 'Álcool' });
-    await li().locator('[data-act=inc]').click();
+    // nada muda antes do Confirmar
+    await li().locator('[data-qopen]').click();
+    await li().locator('.qed [data-act=inc]').click();
+    assert.match(await li().locator('.qed-sum').textContent(), /Entrada de 1 · de 3 para 4/);
+    assert.equal(await li().locator('.n').textContent(), '3');
+    await li().locator('[data-qcancel]').click();
+    await page.waitForFunction(() => !document.querySelector('.qed'));
+    assert.equal(await li().locator('.n').textContent(), '3');
+    await qty(li(), 1);
     await page.waitForFunction(() => document.querySelector('li.prod.low .n')?.textContent === '4');
-    await li().locator('[data-act=inc]').click();
+    await qty(li(), 1);
     await page.waitForFunction(() => !document.querySelector('li.prod.low'));
     assert.equal(await page.$('#low-banner'), null);
-    await li().locator('[data-act=dec]').click();
+    await qty(li(), -1);
     await page.waitForSelector('li.prod.low');
     assert.equal(await li().locator('.n').textContent(), '4');
   });
@@ -414,9 +432,7 @@ try {
 
   await step('dono altera um produto e o funcionário recebe', async () => {
     const li = op.locator('li.prod', { hasText: 'Álcool' });
-    await li.locator('[data-act=inc]').click();
-    await li.locator('[data-act=inc]').click();
-    await li.locator('[data-act=inc]').click();
+    await qty(li, 3);
     await op.waitForFunction(() => !document.querySelector('li.prod.low'));
     await synced(op);
     await setTime(page, '2026-12-01T09:05:00-03:00');
@@ -430,7 +446,7 @@ try {
     await ctx.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
     const li = page.locator('li.prod', { hasText: 'Gaze' });
-    await li.locator('[data-act=dec]').click();
+    await qty(li, -1);
     await page.waitForFunction(() => /offline · 1 pendente/.test(document.querySelector('#sync')?.textContent || ''));
     await shot(page, '10-offline-pendente');
     assert.equal(fake.tables.produtos.find(p => p.nome === 'Gaze Estéril').quantidade, 18);
@@ -444,10 +460,10 @@ try {
   await step('conflito: dois celulares mudam o mesmo produto, as duas mudanças somam', async () => {
     await ctx.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await page.locator('li.prod', { hasText: 'Luva' }).locator('[data-act=inc]').click(); // 09:05 → 10 (offline)
+    await qty(page.locator('li.prod', { hasText: 'Luva' }), 1); // 09:05 → 10 (offline)
     await setTime(op, '2026-12-01T09:10:00-03:00');
     await nav(op, '#estoque');
-    await op.locator('li.prod', { hasText: 'Luva' }).locator('[data-act=dec]').click();   // 09:10 → 8
+    await qty(op.locator('li.prod', { hasText: 'Luva' }), -1);   // 09:10 → 8
     await synced(op);
     await ctx.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -544,16 +560,29 @@ try {
     await op.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const el of document.querySelectorAll('main, #app, .view, body > div')) { if (el.scrollHeight > el.clientHeight + 2) el.scrollTop = el.scrollHeight; } });
     await op.waitForTimeout(400); await shot(op, '40-painel-fim');
     await op.evaluate(() => { window.scrollTo(0, 0); for (const el of document.querySelectorAll('main, #app, .view, body > div')) el.scrollTop = 0; });
-    await op.evaluate(() => document.querySelector('.qty button')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
-    await op.waitForTimeout(500); console.log('PROBE', JSON.stringify(await op.evaluate(() => ({ webgl: !!document.createElement('canvas').getContext('webgl'), cvs: document.querySelectorAll('.liquid-cv').length, bars: document.querySelectorAll('html[data-visual="relevo"] .bar').length, q: [...document.querySelectorAll('.qty')].slice(0,2).map(q => ({ btns: q.querySelectorAll('button').length, liq: !!q.__liquid, canvas: !!q.querySelector('canvas'), w: q.clientWidth, h: q.clientHeight, cls: q.className, vis: document.documentElement.dataset.visual })) }))));
-    await shot(op, '41-par-pressionado');
-    await op.evaluate(() => document.querySelector('.qty')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
     await nav(op, '#estoque'); await shot(op, '42-estoque-barra');
     await nav(op, '#conferencia'); await shot(op, '43-conferencia');
     await nav(op, '#painel');
     await nav(op, '#estoque/alerta');
     assert.deepEqual(await op.$$eval('#plist li.prod .name', els => els.map(e => e.textContent)), ['Agulha 31G']);
     await shot(op, '12-estoque-filtro-alerta');
+  });
+
+  // versão 0.9.29: o Painel cabe em poucas telas; cada seção é uma dobra que abre no lugar
+  await step('Painel em dobras: seção abre e fecha no lugar, sem a lista repetida "No limite"', async () => {
+    await nav(op, '#painel');
+    assert.equal(await op.locator('#wlist').count(), 0);
+    const f = op.locator('.fold[data-fold="alerta"]');
+    assert.equal(await f.locator('.fold-h').getAttribute('aria-expanded'), 'true');
+    await f.locator('.fold-h').click();
+    assert.equal(await f.locator('.fold-h').getAttribute('aria-expanded'), 'false');
+    await op.waitForFunction(() => document.querySelector('.fold[data-fold="alerta"] .fold-b').getBoundingClientRect().height < 1);
+    // continua fechada depois de a tela se redesenhar
+    await op.evaluate(async () => { await window.__app.render(); await window.__app.idle(); });
+    assert.equal(await f.locator('.fold-h').getAttribute('aria-expanded'), 'false');
+    await f.locator('.fold-h').click();
+    await op.waitForFunction(() => document.querySelector('.fold[data-fold="alerta"] .fold-b').getBoundingClientRect().height > 40);
+    assert.equal(await op.locator('#alist li.prod').count(), 1);
   });
 
   await step('validade: radar de vencimento, filtro e ND', async () => {
@@ -692,7 +721,7 @@ try {
     await synced(op);
     assert.equal(fake.tables.pedidos.find(x => x.id === o.id).itens[0].qtd, 10);
     await op.setViewportSize({ width: 390, height: 844 });
-    await op.evaluate(() => { document.querySelector('#shop').previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
+    await op.evaluate(() => { document.querySelector('.fold[data-fold="pedido"]').scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
     await op.waitForTimeout(500);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-ajustado.png') });
     await op.click('.order-tag');
@@ -1017,7 +1046,7 @@ try {
     assert.match(await op.inputValue('#shop .oi-row:has-text("Luva de Procedimento M") input.n'), /^[1-9]\d*$/);
     assert.match(await op.textContent('.sub-lead'), /vai acabar em até 10 dias/);
     await op.setViewportSize({ width: 390, height: 844 });
-    await op.evaluate(() => { document.querySelector('#shop').previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
+    await op.evaluate(() => { document.querySelector('.fold[data-fold="pedido"]').scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
     await op.waitForTimeout(500);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-sugerido.png') });
   });
@@ -1037,7 +1066,7 @@ try {
     });
     await nav(op, '#estoque'); await nav(op, '#painel');
     await op.setViewportSize({ width: 390, height: 844 });
-    await op.evaluate(() => { document.querySelector('#shop').previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
+    await op.evaluate(() => { document.querySelector('.fold[data-fold="pedido"]').scrollIntoView({ block: 'start' }); scrollBy(0, -110); });
     await op.waitForTimeout(500);
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-nomes-longos.png') });
     assert.equal(await op.inputValue('#shop .oi-row:has-text("Flaconete") input.n'), '50');
@@ -1460,6 +1489,71 @@ try {
     await op.click('#del');
     await waitHash(op, '#estoque');
     await synced(op);
+  });
+
+  // versão 0.9.29: a quantidade só muda com Confirmar, e vários toques viram um movimento só
+  await step('quantidade: três toques e Confirmar gravam um movimento só; digitar também vale', async () => {
+    await nav(op, '#estoque');
+    const li = op.locator('#plist li.prod').first();
+    const id = await li.getAttribute('data-id');
+    const row = () => op.locator(`#plist li.prod[data-id="${id}"]`);
+    const srv = () => fake.tables.produtos.find(p => p.id === id);
+    const n0 = srv().quantidade, moves0 = fake.tables.movimentos.filter(m => m.produto_id === id).length;
+    await qty(row(), 3);
+    await synced(op);
+    assert.equal(srv().quantidade, n0 + 3);
+    const novos = fake.tables.movimentos.filter(m => m.produto_id === id).slice(moves0);
+    assert.equal(novos.length, 1);
+    assert.deepEqual([novos[0].tipo, novos[0].antes, novos[0].depois], ['entrada', n0, n0 + 3]);
+    // em zero o − não desce mais; digitar o número volta ao valor de antes
+    await row().locator('[data-qopen]').click();
+    await row().locator('.qed-v').fill(String(n0));
+    assert.match(await row().locator('.qed-sum').textContent(), new RegExp(`Saída de 3 · de ${n0 + 3} para ${n0}`));
+    assert.equal(await row().locator('[data-qok]').textContent(), 'Confirmar Saída');
+    await row().locator('[data-qok]').click();
+    await op.waitForFunction(() => !document.querySelector('.qed'));
+    await synced(op);
+    assert.equal(srv().quantidade, n0);
+    assert.equal(await row().locator('.n').textContent(), String(n0));
+  });
+
+  await step('quantidade: mudança feita no meio de uma sincronização não conta duas vezes', async () => {
+    const li = op.locator('#plist li.prod').first();
+    const id = await li.getAttribute('data-id');
+    const row = () => op.locator(`#plist li.prod[data-id="${id}"]`);
+    const srv = () => fake.tables.produtos.find(p => p.id === id);
+    const n0 = srv().quantidade;
+    // o servidor recebe a primeira mudança e demora a responder a leitura; a segunda mudança entra nesse intervalo
+    const orig = fake.handle; let posted = false, held = false;
+    fake.handle = async function (route) {
+      const u = route.request().url(), m = route.request().method();
+      if (m === 'POST' && u.includes('/rest/v1/produtos')) { const r = await orig.call(this, route); posted = true; return r; }
+      if (m === 'GET' && u.includes('/rest/v1/produtos') && posted && !held) { held = true; await new Promise(r => setTimeout(r, 2500)); }
+      return orig.call(this, route);
+    };
+    try {
+      await qty(row(), 2);
+      for (let i = 0; i < 80 && !held; i++) await op.waitForTimeout(100);
+      assert.ok(held, 'a leitura depois do envio foi segurada');
+      await qty(row(), 1);
+      await op.waitForTimeout(3000);
+      await synced(op); await synced(op);
+    } finally { fake.handle = orig; }
+    assert.equal(srv().quantidade, n0 + 3);
+    assert.equal(await row().locator('.n').textContent(), String(n0 + 3));
+    await qty(row(), -3);
+    await synced(op);
+    assert.equal(srv().quantidade, n0);
+  });
+
+  await step('sem aceleração gráfica (WebGL) o app abre e responde', async () => {
+    const tmp = await device('sem-webgl');
+    await tmp.ctx.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; });
+    await tmp.page.goto(URL);
+    await tmp.page.waitForSelector('#em', { timeout: 8000 });
+    assert.equal(await tmp.page.evaluate(() => new Promise(r => setTimeout(() => r('vivo'), 300))), 'vivo');
+    assert.equal(await tmp.page.locator('.liquid-cv').count(), 0);
+    await tmp.ctx.close();
   });
 
   await step('dono tira o acesso do funcionário', async () => {

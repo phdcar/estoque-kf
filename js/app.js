@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { initLiquid } from './liquid.js';
+import { CONFIG } from './config.js';
 import { processPhoto, shelfJpeg } from './lineart.js';
 import { ymd, countStatus, history, isCountWeekday, sinceLastCount } from './schedule.js';
 import { level, isLow, missing, need, shoppingList, shoppingText, itemNote, FORECAST_HORIZON, ORDER_COVER, summary, buy, titleCase, searchProducts, fold, expiryLevel, expiryText, daysToExpiry, EXPIRY_SOON, NO_EXPIRY } from './stock.js';
@@ -14,7 +15,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.28';
+export const APP_VERSION = '0.9.29';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -102,15 +103,37 @@ function makeMove(p, after, type, extra = {}) {
   };
 }
 const touch = p => ({ ...p, updatedAt: new Date().toISOString(), updatedBy: S.profile.name, _dirty: true });
-// muda a quantidade de um produto, ajusta os lotes e grava o movimento junto
-async function setQty(id, after, type, extra = {}) {
-  const p = await db.get('products', id);
-  if (!p || after < 0 || after === Number(p.quantity)) return p;
-  const m = makeMove(p, after, type, extra);
-  const next = touch(withQuantity(p, after));
-  await db.saveMoves([next], [m]);
-  cloud.syncSoon();
-  return next;
+// muda a quantidade de um produto, ajusta os lotes e grava o movimento junto.
+// Uma mudança de cada vez: cada uma lê o estoque já gravado pela anterior (toques rápidos não se atropelam).
+let qtyQueue = Promise.resolve();
+function setQty(id, after, type, extra = {}) {
+  const job = qtyQueue.then(async () => {
+    const p = await db.get('products', id);
+    if (!p || after < 0 || after === Number(p.quantity)) return p;
+    const m = makeMove(p, after, type, extra);
+    const next = touch(withQuantity(p, after));
+    await db.saveMoves([next], [m]);
+    cloud.syncSoon();
+    return next;
+  });
+  qtyQueue = job.catch(() => {});
+  return job;
+}
+// soma ou tira unidades a partir do estoque gravado na hora (e não do número que estava na tela)
+function addQty(id, delta, extra = {}) {
+  const job = qtyQueue.then(async () => {
+    const p = await db.get('products', id);
+    if (!p || !delta) return p;
+    const after = Math.max(0, Number(p.quantity) + delta);
+    if (after === Number(p.quantity)) return p;
+    const m = makeMove(p, after, after > Number(p.quantity) ? 'entrada' : 'saida', extra);
+    const next = touch(withQuantity(p, after));
+    await db.saveMoves([next], [m]);
+    cloud.syncSoon();
+    return next;
+  });
+  qtyQueue = job.catch(() => {});
+  return job;
 }
 
 // número no ícone do app (iPhone com iOS 16.4+ e app instalado na tela de início; Android/Chrome)
@@ -623,37 +646,148 @@ function prodRow(p) {
   // produto "Em Dia" (acima do mínimo): barra azul parada, sem pulso
   const emDia = l === 'ok';
   const miss = missing(p);
-  const pct = Number(p.min) >= 1 ? Math.min(100, Math.round(100 * p.quantity / (p.min * 2))) : 0;
-  const meta = [p.supplier ? esc(p.supplier) : '', p.category ? esc(p.category) : ''].filter(Boolean).join(' · ');
+  const hasMin = Number(p.min) >= 1;
+  const pct = hasMin ? Math.min(100, Math.round(100 * p.quantity / (p.min * 2))) : 0;
+  // linha enxuta: foto, nome, nível em uma linha e a quantidade num botão só (tocar abre o ajuste na própria linha)
   return `
     <li class="prod ${low ? 'low' : ''} ${l === 'atencao' ? 'warn' : ''}" data-id="${p.id}" data-level="${l}">
-      ${low ? '<span class="ping" aria-hidden="true"></span>' : ''}
-      <a href="#produto/${p.id}" aria-label="${esc(p.name)}">${thumbHtml(p)}</a>
+      <a class="th" href="#produto/${p.id}" aria-label="${esc(p.name)}">${thumbHtml(p)}${low ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>
       <div class="info">
         <a class="name" href="#produto/${p.id}">${esc(p.name)}</a>
-        <div class="meta">${meta}${miss.length ? `${meta ? ' · ' : ''}<span class="miss">Falta: ${miss.join(', ')}</span>` : ''}</div>
-        <div class="level"><span class="pill ${tone}">${label}</span>${expPill(p)}${fcPill(p)}
-          ${Number(p.min) >= 1 ? `<span class="bar ${emDia ? 'ideal' : tone}" title="${p.quantity} de ${p.min}"><i style="width:${pct}%"></i></span>` : ''}</div>
+        <div class="level">${hasMin ? `<span class="bar ${emDia ? 'ideal' : tone}" title="${p.quantity} de ${p.min}"><i style="width:${pct}%"></i></span>` : ''}<span class="st ${tone}">${label}</span>${expPill(p)}${fcPill(p)}${miss.length ? `<span class="miss">Falta: ${miss.join(', ')}</span>` : ''}</div>
       </div>
-      <div class="qty">
-        <button class="secondary" data-act="dec" aria-label="Diminuir ${esc(p.name)}">−</button>
-        <span class="qv"><span class="n">${p.quantity}</span><span class="of">mín. ${Number(p.min) >= 1 ? p.min : '—'}</span></span>
-        <button class="secondary" data-act="inc" aria-label="Aumentar ${esc(p.name)}">+</button>
-      </div>
+      <button type="button" class="qpill" data-qopen aria-expanded="false" aria-label="Mudar a quantidade de ${esc(p.name)}: ${p.quantity} em estoque">
+        <span class="n">${p.quantity}</span><span class="of">mín. ${hasMin ? p.min : '—'}</span>
+      </button>
     </li>`;
 }
 
+// ---- quantidade: abrir, ajustar, confirmar (nada é gravado antes do Confirmar) ----
+// A linha do produto se abre no lugar; o resto da lista recua. Um toque sem querer não muda mais o estoque,
+// e vários toques viram um movimento só, com o total.
+let qEdit = null;   // { list, id, delta }: ajuste aberto (sobrevive aos redesenhos da tela)
+let qPulse = null;  // { list, id }: linha que acabou de ser confirmada (pulsa uma vez)
+addEventListener('hashchange', () => { qEdit = null; });
+const QED_HOLD_MS = 420, QED_REPEAT_MS = 85;
+function qedHtml(p) {
+  return `<div class="qed" role="group" aria-label="Mudar a quantidade de ${esc(p.name)}"><div class="qed-in"><div class="qed-pad">
+      <div class="qed-row">
+        <button type="button" class="qed-b" data-act="dec" aria-label="Diminuir">−</button>
+        <input class="qed-v" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" aria-label="Nova quantidade">
+        <button type="button" class="qed-b" data-act="inc" aria-label="Aumentar">+</button>
+      </div>
+      ${Number(p.min) >= 1 ? '<div class="qed-lv" aria-hidden="true"><i></i><b></b><span>mín. ' + p.min + '</span></div>' : ''}
+      <p class="qed-sum" aria-live="polite"></p>
+      <div class="qed-act"><button type="button" class="secondary" data-qcancel>Cancelar</button><button type="button" class="qed-ok" data-qok>Confirmar</button></div>
+    </div></div></div>`;
+}
+function qedPaint(li, p, { keepInput = false, dir = 0 } = {}) {
+  const base = Number(p.quantity), after = Math.max(0, base + qEdit.delta), d = after - base;
+  qEdit.delta = d;
+  const v = li.querySelector('.qed-v');
+  if (!keepInput) v.value = String(after);
+  if (dir) { v.classList.remove('up', 'down'); void v.offsetWidth; v.classList.add(dir > 0 ? 'up' : 'down'); }
+  const sum = li.querySelector('.qed-sum');
+  sum.innerHTML = d === 0 ? 'Toque em − ou + ou digite a quantidade'
+    : `<b>${d > 0 ? 'Entrada' : 'Saída'} de ${Math.abs(d)}</b> · de ${base} para ${after}`;
+  sum.className = `qed-sum ${d > 0 ? 'in' : d < 0 ? 'out' : ''}`;
+  const ok = li.querySelector('[data-qok]');
+  ok.disabled = d === 0;
+  ok.textContent = d > 0 ? 'Confirmar Entrada' : d < 0 ? 'Confirmar Saída' : 'Confirmar';
+  li.querySelector('.qed-b[data-act="dec"]').classList.toggle('end', after === 0);
+  const lv = li.querySelector('.qed-lv');
+  if (lv) {
+    lv.querySelector('i').style.width = Math.min(100, 100 * after / (p.min * 2)) + '%';
+    lv.className = `qed-lv ${after < p.min ? 'red' : after === Number(p.min) ? 'amber' : 'ok'}`;
+  }
+}
+function qedOpen(list, li, animate) {
+  const p = S.products.find(x => x.id === li.dataset.id);
+  if (!p) { qEdit = null; return; }
+  li.insertAdjacentHTML('beforeend', qedHtml(p));
+  li.classList.add('editing');
+  li.querySelector('[data-qopen]').setAttribute('aria-expanded', 'true');
+  list.classList.add('q-staged');
+  qedPaint(li, p);
+  const ed = li.querySelector('.qed');
+  if (!animate) { ed.classList.add('open', 'still'); return; }
+  requestAnimationFrame(() => requestAnimationFrame(() => ed.classList.add('open')));
+  setTimeout(() => { if (li.isConnected && li.classList.contains('editing')) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 340);
+}
+function qedClose(list, animate = true) {
+  qEdit = null;
+  list.classList.remove('q-staged');
+  for (const li of list.querySelectorAll('li.editing')) {
+    li.classList.remove('editing');
+    li.querySelector('[data-qopen]')?.setAttribute('aria-expanded', 'false');
+    const ed = li.querySelector('.qed');
+    if (!ed) continue;
+    ed.classList.remove('open', 'still');
+    if (animate) setTimeout(() => ed.remove(), 300); else ed.remove();
+  }
+}
 function bindQty(list) {
+  // a tela foi redesenhada (sincronização, por exemplo): o ajuste aberto volta como estava
+  if (qEdit && qEdit.list === list.id) {
+    const li = list.querySelector(`li[data-id="${qEdit.id}"]`);
+    if (li) qedOpen(list, li, false); else qEdit = null;
+  }
+  if (qPulse && qPulse.list === list.id) {
+    list.querySelector(`li[data-id="${qPulse.id}"] .qpill`)?.classList.add('pulse');
+    qPulse = null;
+  }
+  const cur = () => { const li = list.querySelector('li.editing'); return li && { li, p: S.products.find(x => x.id === li.dataset.id) }; };
+  const step = (dir) => {
+    const c = cur(); if (!c || !c.p || !qEdit) return false;
+    if (Number(c.p.quantity) + qEdit.delta + dir < 0) {   // já está em zero: o número bate e volta (elástico)
+      const v = c.li.querySelector('.qed-v'); v.classList.remove('up', 'down', 'bump'); void v.offsetWidth; v.classList.add('bump');
+      return false;
+    }
+    qEdit.delta += dir; qedPaint(c.li, c.p, { dir });
+    return true;
+  };
+  let hold = 0, rep = 0, held = false;
+  const stop = () => { clearTimeout(hold); clearInterval(rep); hold = rep = 0; };
+  list.onpointerdown = e => {
+    const b = e.target.closest('.qed-b'); if (!b) return;
+    stop(); held = false;
+    const dir = b.dataset.act === 'inc' ? 1 : -1;
+    // segurar o botão corre os números; soltar para
+    hold = setTimeout(() => { held = true; rep = setInterval(() => { if (!step(dir)) stop(); }, QED_REPEAT_MS); }, QED_HOLD_MS);
+  };
+  list.onpointerup = list.onpointercancel = list.onpointerleave = stop;
+  list.oninput = e => {
+    const v = e.target.closest('.qed-v'); const c = cur(); if (!v || !c || !c.p) return;
+    const digits = v.value.replace(/\D/g, ''); if (digits !== v.value) v.value = digits;
+    qEdit.delta = digits === '' ? 0 : Number(digits) - Number(c.p.quantity);
+    qedPaint(c.li, c.p, { keepInput: true });
+  };
+  list.onfocusin = e => { const v = e.target.closest('.qed-v'); if (v) setTimeout(() => v.select(), 0); };
+  list.addEventListener('focusout', e => { const v = e.target.closest?.('.qed-v'); const c = cur(); if (v && c && c.p && qEdit) qedPaint(c.li, c.p); });
+  list.onkeydown = e => { if (e.key === 'Enter' && e.target.closest('.qed-v')) { e.preventDefault(); e.target.blur(); } };
   list.onclick = async e => {
-    const b = e.target.closest('button[data-act]');
-    if (!b) return;
-    const id = b.closest('li').dataset.id;
-    const cur = await db.get('products', id);
-    const delta = b.dataset.act === 'inc' ? 1 : -1;
-    if (cur.quantity + delta < 0) return;
-    const p = await setQty(id, cur.quantity + delta, delta > 0 ? 'entrada' : 'saida');
-    if (delta < 0 && isLow(p) && p.quantity + 1 >= p.min) toast(`${p.name} ficou abaixo do mínimo`);
-    render();
+    const act = e.target.closest('.qed-b');
+    if (act) { if (held) { held = false; return; } step(act.dataset.act === 'inc' ? 1 : -1); return; }
+    if (e.target.closest('[data-qcancel]')) { qedClose(list); return; }
+    const ok = e.target.closest('[data-qok]');
+    if (ok) {
+      const c = cur(); if (!c || !qEdit || !qEdit.delta || ok.disabled) return;
+      ok.disabled = true;
+      const { id, delta } = qEdit, before = c.p;
+      const p = await addQty(id, delta);
+      qedClose(list); qPulse = { list: list.id, id };
+      if (p && delta < 0 && isLow(p) && !isLow(before)) toast(`${p.name} ficou abaixo do mínimo`);
+      await new Promise(r => setTimeout(r, 240));   // a linha se fecha antes de a lista se redesenhar
+      render();
+      return;
+    }
+    const open = e.target.closest('[data-qopen]');
+    if (!open) return;
+    const li = open.closest('li');
+    if (li.classList.contains('editing')) { qedClose(list); return; }
+    for (const other of $$('ul.list.q-staged')) qedClose(other, false);
+    qEdit = { list: list.id, id: li.dataset.id, delta: 0 };
+    qedOpen(list, li, true);
   };
 }
 
@@ -736,12 +870,35 @@ async function refreshDrops() {
 const FOCO = { 'fornecedor': 'fn', 'categoria': 'ct', 'estoque mínimo': 'mn', 'validade': 'vl', 'preço': 'pr' }; // campo que falta, por motivo
 let pendingFocus = null; // campo a destacar ao abrir o cadastro vindo do cartão de incompleto
 document.addEventListener('click', e => { const a = e.target.closest?.('.inc-row'); if (a) pendingFocus = a.dataset.focus || null; }, true);
+// dobras do Painel: cada seção é um título com o número; tocar abre o conteúdo no lugar.
+// O Painel cabe em poucas telas, e o que está aberto continua aberto enquanto o app estiver em uso.
+const foldState = {};
+const FOLDS_OPEN = !!CONFIG.foldsOpen;   // os testes automáticos abrem todas
+function dobra(key, title, n, body, { tone = '', sub = '', open = false } = {}) {
+  const on = foldState[key] ?? (FOLDS_OPEN || open);
+  return `<section class="fold ${tone}${on ? ' open' : ''}" data-fold="${key}">
+      <button type="button" class="fold-h" aria-expanded="${on}" aria-controls="fold-${key}">
+        <span class="fold-n">${n}</span>
+        <span class="fold-t">${title}${sub ? `<small>${sub}</small>` : ''}</span>
+        <svg class="fold-c" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="fold-b" id="fold-${key}"><div class="fold-in"><div class="fold-pad">${body}</div></div></div>
+    </section>`;
+}
+function bindFolds() {
+  for (const f of $$('.fold')) f.querySelector('.fold-h').onclick = () => {
+    const on = !f.classList.contains('open');
+    foldState[f.dataset.fold] = on;
+    f.classList.toggle('open', on);
+    f.querySelector('.fold-h').setAttribute('aria-expanded', String(on));
+    if (on) setTimeout(() => { if (f.getBoundingClientRect().top > innerHeight * .6) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 360);
+  };
+}
 let incOpen = false; // cartão de cadastro incompleto aberto (persiste entre desenhos do Painel)
 async function viewDashboard() {
   const sm = summary(S.products, now());
   const exp = S.products.filter(p => ['vencido', 'vence-logo'].includes(expiryLevel(p, now()))).sort((a, b) => daysToExpiry(a, now()) - daysToExpiry(b, now()) || byName(a, b));
   const alerts = S.products.filter(isLow).sort((a, b) => (a.quantity - a.min) - (b.quantity - b.min) || byName(a, b));
-  const atn = S.products.filter(p => level(p) === 'atencao').sort(byName);
   const inc = S.products.filter(p => missing(p).length).sort(byName);
   const list = shoppingList(S.products, { forecast: forecastOf, lead: s => leadOf(s)?.days });
   const openOrders = S.orders.filter(o => o.status === 'feito');
@@ -801,12 +958,12 @@ async function viewDashboard() {
       </div>
     </section>
 
-    <h3>Radar · abaixo do mínimo (${alerts.length})</h3>
-    ${alerts.length ? `<ul class="list" id="alist">${alerts.map(prodRow).join('')}</ul>`
-      : `<div class="card empty">${I.ok}<p>Nenhum produto abaixo do mínimo.</p></div>`}
+    ${alerts.length ? dobra('alerta', 'Abaixo do Mínimo', alerts.length, `<ul class="list" id="alist">${alerts.map(prodRow).join('')}</ul>`, { tone: 'red', open: true }) : ''}
 
-    ${list.length ? `
-    <h3>Pedido sugerido por fornecedor</h3>
+    ${openOrders.length ? `<h3>Pedidos em andamento (${openOrders.length})</h3>
+    <div class="card orders">${openOrders.map(o => `<a class="it" href="#pedido/${o.id}"><span>${esc(o.supplier)}<small>${plural(o.items.length, 'item', 'itens')} · feito em ${fmtDay(ymd(new Date(o.createdAt)))} por ${esc(o.createdBy || '—')}</small></span>${lateOf(o) ? `<span class="q red">Atrasado ${plural(lateOf(o), 'dia', 'dias')}</span>` : '<span class="q gold">Receber</span>'}</a>`).join('')}</div>` : ''}
+
+    ${list.length ? dobra('pedido', 'Pedido Sugerido', list.reduce((n, g) => n + g.items.length, 0), `
     <p class="small muted sub-lead">Entra o que está abaixo do mínimo e o que vai acabar em até ${FORECAST_HORIZON} dias no ritmo de uso. Com uso registrado, a quantidade cobre ${ORDER_COVER} dias.</p>
     <div class="card" id="shop">
       ${list.map(g => `
@@ -819,24 +976,19 @@ async function viewDashboard() {
                 <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
         </div>`).join('')}
       <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
-    </div>` : ''}
+    </div>`, { sub: plural(list.length, 'fornecedor', 'fornecedores') }) : ''}
 
-    ${exp.length ? `<h3>Validade · vencidos e a vencer (${exp.length})</h3><ul class="list" id="elist">${exp.map(prodRow).join('')}</ul>` : ''}
+    ${exp.length ? dobra('validade', 'Validade', exp.length, `<ul class="list" id="elist">${exp.map(prodRow).join('')}</ul>`, { tone: sm.vencido ? 'red' : 'amber', sub: sm.vencido ? plural(sm.vencido, 'vencido', 'vencidos') : `a vencer em ${EXPIRY_SOON} dias` }) : ''}
 
-
-    ${openOrders.length ? `<h3>Pedidos em andamento (${openOrders.length})</h3>
-    <div class="card orders">${openOrders.map(o => `<a class="it" href="#pedido/${o.id}"><span>${esc(o.supplier)}<small>${plural(o.items.length, 'item', 'itens')} · feito em ${fmtDay(ymd(new Date(o.createdAt)))} por ${esc(o.createdBy || '—')}</small></span>${lateOf(o) ? `<span class="q red">Atrasado ${plural(lateOf(o), 'dia', 'dias')}</span>` : '<span class="q gold">Receber</span>'}</a>`).join('')}</div>` : ''}
-
-    ${months.length ? `<h3>Vencimentos por mês</h3>
+    ${months.length ? dobra('meses', 'Vencimentos por Mês', months.length, `
     <div class="card months">${months.map(m => `<div class="month ${m.overdue ? 'over' : ''}"><div class="mh"><b>${m.overdue ? 'Já vencidos' : cap(monthName(m.month))}</b><span>${plural(m.items.reduce((n, i) => n + i.qty, 0), 'unidade', 'unidades')}</span></div>
-      ${m.items.map(i => `<a class="it" href="#produto/${i.id}"><span>${esc(i.name)}</span><span class="q">${i.qty} un · ${fmtDay(i.expiry).slice(0, 5)}</span></a>`).join('')}</div>`).join('')}</div>` : ''}
-
-    ${atn.length ? `<h3>No limite (${atn.length})</h3><ul class="list" id="wlist">${atn.map(prodRow).join('')}</ul>` : ''}
+      ${m.items.map(i => `<a class="it" href="#produto/${i.id}"><span>${esc(i.name)}</span><span class="q">${i.qty} un · ${fmtDay(i.expiry).slice(0, 5)}</span></a>`).join('')}</div>`).join('')}</div>`, { sub: 'próximos 6 meses' }) : ''}
 
     ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
     ${pushCard()}
     <p class="foot">Clínica KF · Estoque ${APP_VERSION}</p>`;
-  for (const l of [$('#alist'), $('#wlist'), $('#elist')]) if (l) bindQty(l);
+  for (const l of [$('#alist'), $('#elist')]) if (l) bindQty(l);
+  bindFolds();
   bindPushCard();
   const incT = $('#inc-toggle');
   if (incT) incT.onclick = () => { incOpen = !incOpen; $('#inc-card').classList.toggle('open', incOpen); incT.setAttribute('aria-expanded', String(incOpen)); main().classList.toggle('inc-staged', incOpen); };
@@ -2501,6 +2653,12 @@ cloud.onChange(async (st, changed) => {
   const info = $('#sync-info');
   if (info) info.textContent = syncText(st);
   if (!changed || !S.profile) return;
+  // quantidade sendo digitada: atualiza os dados e o resumo do ajuste, sem redesenhar a tela (o teclado ficaria fechando)
+  if (qEdit && document.activeElement?.classList?.contains('qed-v')) {
+    await load();
+    const li = document.activeElement.closest('li.editing'), p = S.products.find(x => x.id === qEdit.id);
+    if (li && p) { qedPaint(li, p, { keepInput: true }); return; }
+  }
   const r = route();
   if (['novo', 'editar'].includes(r.name)) return;
   if (r.name === 'conferencia' && $('#clist')) {

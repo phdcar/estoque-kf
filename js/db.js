@@ -46,6 +46,11 @@ export const db = {
   put: (store, value, key) => run(store, 'readwrite', t =>
     key === undefined ? t.objectStore(store).put(value) : t.objectStore(store).put(value, key)),
   del: (store, key) => run(store, 'readwrite', t => t.objectStore(store).delete(key)),
+  // lê e regrava um registro na mesma transação: nada entra no meio (fn devolve o novo valor, ou nada para não mexer)
+  update: (store, key, fn) => run(store, 'readwrite', t => {
+    const s = t.objectStore(store);
+    s.get(key).onsuccess = e => { const cur = e.target.result; if (!cur) return; const next = fn(cur); if (next) s.put(next); };
+  }),
   // grava vários registros de uma vez (tudo ou nada)
   putMany: (store, values) => run(store, 'readwrite', t => {
     const s = t.objectStore(store);
