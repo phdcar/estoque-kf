@@ -349,6 +349,7 @@ async function doRender() {
     window.scrollTo(0, 0);
   }
   swipeDir = '';
+  if (r.name !== 'painel') main().classList.remove('inc-staged');
   switch (r.name) {
     case 'novo': return viewForm(null);
     case 'editar': return viewForm(r.arg);
@@ -729,6 +730,7 @@ async function refreshDrops() {
 }
 
 // ---------- tela: painel (radar) ----------
+let incOpen = false; // cartão de cadastro incompleto aberto (persiste entre desenhos do Painel)
 async function viewDashboard() {
   const sm = summary(S.products, now());
   const exp = S.products.filter(p => ['vencido', 'vence-logo'].includes(expiryLevel(p, now()))).sort((a, b) => daysToExpiry(a, now()) - daysToExpiry(b, now()) || byName(a, b));
@@ -813,18 +815,25 @@ async function viewDashboard() {
     ${atn.length ? `<h3>No limite (${atn.length})</h3><ul class="list" id="wlist">${atn.map(prodRow).join('')}</ul>` : ''}
 
     ${inc.length ? `
-    <h3>Cadastro incompleto (${inc.length})</h3>
-    <div class="card small inc-card">
-      <a class="inc-open" href="#estoque/incompleto"><span>${(() => { const pm = stockValue(S.products).missing; return `${pm ? `${plural(pm, 'produto sem preço cadastrado', 'produtos sem preço cadastrado')}. ` : ''}Faltam dados de ${plural(inc.length, 'produto', 'produtos')}.`; })()}</span><b>Ver todos ›</b></a>
-      ${stockValue(S.products).missing ? `<a class="btn secondary block fill-prices" href="#precos" style="margin-bottom:12px">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
-      ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i};display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none" href="#editar/${p.id}">
-        <span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span style="color:var(--gold-ink);font-weight:500">Completar</span></a>`).join('')}
+    <h3 data-inc>Cadastro incompleto (${inc.length})</h3>
+    <div class="card small inc-card${incOpen ? ' open' : ''}" id="inc-card">
+      <button type="button" class="inc-open" id="inc-toggle" aria-expanded="${incOpen ? 'true' : 'false'}" aria-controls="inc-body"><span>Faltam dados em ${plural(inc.length, 'produto', 'produtos')}</span><span class="inc-ico" aria-hidden="true"><svg class="ic-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ic-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+      <div class="inc-body" id="inc-body"><div class="inc-inner">
+        ${stockValue(S.products).missing ? `<p class="muted inc-why">${plural(stockValue(S.products).missing, 'produto sem preço cadastrado', 'produtos sem preço cadastrado')}. Sem preço, o valor do estoque fica incompleto.</p>` : ''}
+        ${stockValue(S.products).missing ? `<a class="btn secondary block fill-prices" href="#precos" style="margin-bottom:12px">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
+        ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i};display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none" href="#editar/${p.id}">
+          <span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span style="color:var(--gold-ink);font-weight:500">Completar</span></a>`).join('')}
+        <a class="inc-all" href="#estoque/incompleto">Ver lista completa (${inc.length}) ›</a>
+      </div></div>
     </div>` : ''}
     ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
     ${pushCard()}
     <p class="foot">Clínica KF · Estoque ${APP_VERSION}</p>`;
   for (const l of [$('#alist'), $('#wlist'), $('#elist')]) if (l) bindQty(l);
   bindPushCard();
+  const incT = $('#inc-toggle');
+  if (incT) incT.onclick = () => { incOpen = !incOpen; $('#inc-card').classList.toggle('open', incOpen); incT.setAttribute('aria-expanded', String(incOpen)); main().classList.toggle('inc-staged', incOpen); };
+  main().classList.toggle('inc-staged', incOpen && inc.length > 0);
   refreshDrops();
   $$('[data-order]').forEach(b => b.onclick = async () => {
     const g = list.find(x => x.supplier === b.dataset.order);

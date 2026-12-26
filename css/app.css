@@ -1673,17 +1673,32 @@ html[data-visual="relevo"] nav.tabs::after { background: var(--bg); }
 /* "Alterar" em Lotes e links de ação: texto simples, sem relevo de botão */
 html[data-visual="relevo"] .link-btn { background: none; box-shadow: none; border: 0; min-height: 44px; color: var(--accent); }
 
-/* cadastro incompleto no Painel: cartão com relevo, aro coral que pulsa para chamar a atenção (sem movimento se o celular pedir menos) */
+/* cadastro incompleto no Painel: cartão de relevo com aro coral que pulsa; abre no próprio lugar e o resto do Painel recua */
 .card.inc-card { position: relative; isolation: isolate; }
-.inc-open { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 12px; color: var(--text); text-decoration: none; }
-.inc-open b { color: var(--coral); font-weight: 600; white-space: nowrap; }
-.card.inc-card::after { content: ''; position: absolute; inset: -4px; border-radius: 30px; border: 2px solid var(--coral); pointer-events: none; animation: incPulse 2.4s ease-in-out infinite; }
+.card.inc-card::after { content: ''; position: absolute; inset: -4px; border-radius: 30px; border: 2px solid var(--coral); pointer-events: none; animation: incPulse 2.4s ease-in-out infinite; transition: opacity .3s ease; }
+.card.inc-card.open::after { animation: none; opacity: 0; }
 @keyframes incPulse {
   0%, 100% { opacity: .3; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.01); }
 }
-@media (prefers-reduced-motion: reduce) { .card.inc-card::after { animation: none; opacity: 1; } }
-/* lista de faltas: cada produto aparece por uma máscara que se abre de cima para baixo (escalonado); alvo de toque de 56 px */
-.card.inc-card .inc-row { min-height: 56px; align-items: center; animation: incReveal .32s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.inc-open { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.inc-ico { position: relative; flex: none; width: 22px; height: 22px; color: var(--coral); }
+.inc-ico svg { position: absolute; inset: 0; width: 22px; height: 22px; transition: opacity .32s ease, filter .32s ease, transform .32s ease; }
+.inc-ico .ic-up { opacity: 0; filter: blur(3px); transform: scale(.7); }
+.card.inc-card.open .inc-ico .ic-down { opacity: 0; filter: blur(3px); transform: scale(.7); }
+.card.inc-card.open .inc-ico .ic-up { opacity: 1; filter: blur(0); transform: none; }
+.inc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s cubic-bezier(.2, .7, .2, 1); }
+.card.inc-card.open .inc-body { grid-template-rows: 1fr; }
+.inc-inner { min-height: 0; overflow: hidden; }
+.card.inc-card .inc-row { min-height: 56px; align-items: center; }
+.card.inc-card.open .inc-row { animation: incReveal .32s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
 @keyframes incReveal { from { opacity: 0; clip-path: inset(0 0 100% 0 round 12px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 12px); } }
-@media (prefers-reduced-motion: reduce) { .card.inc-card .inc-row { animation: none; } }
+.inc-all { display: block; min-height: 48px; line-height: 48px; margin-top: 4px; text-align: center; color: var(--coral); font-weight: 600; text-decoration: none; }
+main > :not(#inc-card):not([data-inc]) { transition: opacity .3s ease, transform .3s ease; }
+main.inc-staged > :not(#inc-card):not([data-inc]) { animation: none !important; opacity: .38; transform: scale(.98); }
+.inc-why { margin: 0 0 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .card.inc-card::after { animation: none; opacity: 1; }
+  .inc-body, .inc-ico svg, main > * { transition: none; }
+  .card.inc-card.open .inc-row { animation: none; }
+}
