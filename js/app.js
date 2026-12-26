@@ -730,6 +730,9 @@ async function refreshDrops() {
 }
 
 // ---------- tela: painel (radar) ----------
+const FOCO = { 'fornecedor': 'fn', 'categoria': 'ct', 'estoque mínimo': 'mn', 'validade': 'vl', 'preço': 'pr' }; // campo que falta, por motivo
+let pendingFocus = null; // campo a destacar ao abrir o cadastro vindo do cartão de incompleto
+document.addEventListener('click', e => { const a = e.target.closest?.('.inc-row'); if (a) pendingFocus = a.dataset.focus || null; }, true);
 let incOpen = false; // cartão de cadastro incompleto aberto (persiste entre desenhos do Painel)
 async function viewDashboard() {
   const sm = summary(S.products, now());
@@ -817,13 +820,11 @@ async function viewDashboard() {
     ${inc.length ? `
     <h3 data-inc>Cadastro incompleto (${inc.length})</h3>
     <div class="card small inc-card${incOpen ? ' open' : ''}" id="inc-card">
-      <button type="button" class="inc-open" id="inc-toggle" aria-expanded="${incOpen ? 'true' : 'false'}" aria-controls="inc-body"><span>Faltam dados em ${plural(inc.length, 'produto', 'produtos')}</span><span class="inc-ico" aria-hidden="true"><svg class="ic-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ic-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+      <button type="button" class="inc-open" id="inc-toggle" aria-expanded="${incOpen ? 'true' : 'false'}" aria-controls="inc-body"><span class="inc-title">${stockValue(S.products).missing ? plural(stockValue(S.products).missing, 'produto sem preço cadastrado', 'produtos sem preço cadastrado') : `Faltam dados em ${plural(inc.length, 'produto', 'produtos')}`}</span><span class="inc-ico" aria-hidden="true"><svg class="ic-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ic-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
       <div class="inc-body" id="inc-body"><div class="inc-inner">
-        ${stockValue(S.products).missing ? `<p class="muted inc-why">${plural(stockValue(S.products).missing, 'produto sem preço cadastrado', 'produtos sem preço cadastrado')}. Sem preço, o valor do estoque fica incompleto.</p>` : ''}
-        ${stockValue(S.products).missing ? `<a class="btn secondary block fill-prices" href="#precos" style="margin-bottom:12px">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
-        ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i};display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none" href="#editar/${p.id}">
-          <span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span style="color:var(--gold-ink);font-weight:500">Completar</span></a>`).join('')}
-        <a class="inc-all" href="#estoque/incompleto">Ver lista completa (${inc.length}) ›</a>
+        ${stockValue(S.products).missing ? `<p class="muted inc-why">Sem preço, o valor do estoque fica incompleto.</p><a class="btn secondary block fill-prices" href="#precos">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
+        ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i}" data-focus="${FOCO[missing(p)[0]] || 'fn'}" href="#editar/${p.id}"><span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span class="inc-go">Completar</span></a>`).join('')}
+        ${inc.length > 8 ? `<a class="inc-all" href="#estoque/incompleto">Ver lista completa (${inc.length}) ›</a>` : ''}
       </div></div>
     </div>` : ''}
     ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
@@ -1699,6 +1700,13 @@ async function viewForm(id) {
     if (field) $('#' + field).focus({ preventScroll: true });
     (anchor || el).scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
+  if (pendingFocus) {
+    const f = pendingFocus; pendingFocus = null;
+    const lab = document.querySelector(`#f label[for="${f}"]`), inp = $('#' + f);
+    if (lab) lab.classList.add('need-l');
+    if (inp) inp.classList.add('need');
+    requestAnimationFrame(() => { const el = lab || inp; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 220, behavior: 'smooth' }); });
+  }
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const name = titleCase($('#nm').value.trim().replace(/\s+/g, ' '));
