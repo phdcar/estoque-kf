@@ -286,12 +286,14 @@ async function pushProducts() {
     }
     const { error } = await sb().from('produtos').upsert(toRemoteProduct(p), { onConflict: 'id' });
     if (error) throw error;
-    // só limpa a marca se ninguém mexeu no produto enquanto enviava
-    const cur = await db.get('products', p.id);
-    if (cur && cur.updatedAt === p.updatedAt && cur.photoKey === p.photoKey) {
-      delete cur._dirty; delete cur._photoDirty;
-      await db.put('products', cur);
-    }
+    // o servidor já somou esta diferença: a base da próxima passa a ser a quantidade enviada,
+    // mesmo que o produto tenha mudado de novo durante o envio (senão a mesma baixa contaria duas vezes).
+    // A marca de pendente só sai se ninguém mexeu no produto enquanto enviava.
+    await db.update('products', p.id, cur => {
+      const next = { ...cur, syncedQty: p.quantity };
+      if (cur.updatedAt === p.updatedAt && cur.photoKey === p.photoKey) { delete next._dirty; delete next._photoDirty; }
+      return next;
+    });
   }
 }
 
