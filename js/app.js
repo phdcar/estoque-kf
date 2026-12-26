@@ -254,6 +254,7 @@ function applyVisual() {
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'default');
 }
 applyVisual();
+initLiquid();
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
 function askConfirm(msg) {
   if (document.documentElement.dataset.visual !== 'relevo') return Promise.resolve(confirm(msg));

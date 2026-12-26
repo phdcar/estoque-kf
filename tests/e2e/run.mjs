@@ -30,7 +30,7 @@ const step = async (name, fn) => {
   catch (e) { console.log('  FALHOU', name, '\n', e); throw e; }
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // WebGL por software: o botão líquido precisa dele também nos testes
 const errors = [];
 const fake = new FakeSupabase();
 async function device(label) {
@@ -540,6 +540,17 @@ try {
     assert.match(await op.textContent('.radar-card .since'), /segunda-feira sem conferência|Estoque conferido hoje|Conferência de hoje pendente|Próxima conferência/);
     console.log('       aviso do radar:', (await op.textContent('.radar-card .since')).replace(/\s+/g, ' ').trim());
     await shot(op, '11-painel-radar');
+    // capturas do padrão de líquidos: fim da rolagem, par − / + pressionado (sem clique, não muda dados), barra de nível e conferência
+    await op.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = m.scrollHeight; });
+    await op.waitForTimeout(400); await shot(op, '40-painel-fim');
+    await op.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; });
+    await op.evaluate(() => document.querySelector('.qty button')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    await op.waitForTimeout(500); console.log('PROBE', JSON.stringify(await op.evaluate(() => ({ webgl: !!document.createElement('canvas').getContext('webgl'), cvs: document.querySelectorAll('.liquid-cv').length, bars: document.querySelectorAll('html[data-visual="relevo"] .bar').length, q: [...document.querySelectorAll('.qty')].slice(0,2).map(q => ({ btns: q.querySelectorAll('button').length, liq: !!q.__liquid, canvas: !!q.querySelector('canvas'), w: q.clientWidth, h: q.clientHeight, cls: q.className, vis: document.documentElement.dataset.visual })) }))));
+    await shot(op, '41-par-pressionado');
+    await op.evaluate(() => document.querySelector('.qty')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+    await nav(op, '#estoque'); await shot(op, '42-estoque-barra');
+    await nav(op, '#conferencia'); await shot(op, '43-conferencia');
+    await nav(op, '#painel');
     await nav(op, '#estoque/alerta');
     assert.deepEqual(await op.$$eval('#plist li.prod .name', els => els.map(e => e.textContent)), ['Agulha 31G']);
     await shot(op, '12-estoque-filtro-alerta');

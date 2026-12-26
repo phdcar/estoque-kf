@@ -61,7 +61,7 @@ void main(){
   float edge = uFill * uRes.x + 2. * sin(p.y * .09 + uT * 3.1) * (1. - abs(p.y / uRes.y - .5) * 1.2) + 1.5 * sin(p.y * .21 - uT * 2.3);
   float m = smoothstep(.8, -.8, d) * smoothstep(edge + .6, edge - .6, p.x);
   float hi = smoothstep(4., 0., abs(p.x - edge)) * .35;
-  gl_FragColor = vec4(uCol + hi, m);
+  gl_FragColor = vec4((uCol + hi) * m, m);   // premultiplicado: o canvas usa premultipliedAlpha
 }`;
 // ---- par − / +: uma ponte líquida liga os dois botões quando um deles é pressionado
 const PAIR_FS = `precision mediump float;
@@ -70,10 +70,14 @@ float circ(vec2 p, vec4 c){ return length(p - c.xy) - c.z; }
 float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
 void main(){
   vec2 p = gl_FragCoord.xy;
-  float d = smin(circ(p, uA), circ(p, uB), 2. + 22. * uNeck);
+  // ponte: um segmento entre os centros dos botões, cuja espessura cresce com o toque
+  vec2 pa = p - uA.xy, ba = uB.xy - uA.xy;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
+  float seg = length(pa - ba * h) - 9. * uNeck * uNeck - 2.;
+  float d = min(min(circ(p, uA), circ(p, uB)), seg);
   float a = smoothstep(.8, -.8, d) * uNeck;
   vec3 c = mix(vec3(1., .42, .19), vec3(1., .6, .42), clamp((p.y - uRes.y * .4) / uRes.y, 0., 1.));
-  gl_FragColor = vec4(c, a * .92);
+  gl_FragColor = vec4(c * a * .92, a * .92);   // premultiplicado
 }`;
 function program(gl, fs, vs = VS) {
   const pr = gl.createProgram();
@@ -100,9 +104,12 @@ function attachBar(el) {
     gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uFill, fill); gl.uniform1f(uT, t / 1000); gl.uniform3f(uCol, col[0], col[1], col[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    requestAnimationFrame(draw);
+    // só anima o que está na tela, e em ~20 quadros por segundo: poupa o celular
+    setTimeout(() => { if (el.__onscreen) requestAnimationFrame(draw); else { el.__loop = false; } }, 50);
   };
-  new ResizeObserver(size).observe(el); size(); requestAnimationFrame(draw);
+  el.__onscreen = true;
+  new IntersectionObserver(([e]) => { el.__onscreen = e.isIntersecting; if (e.isIntersecting && !el.__loop) { el.__loop = true; requestAnimationFrame(draw); } }).observe(el);
+  new ResizeObserver(size).observe(el); size(); el.__loop = true; requestAnimationFrame(draw);
   el.__liquid = true;
 }
 function attachPair(el) {
