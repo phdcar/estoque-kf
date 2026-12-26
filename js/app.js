@@ -13,7 +13,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.21';
+export const APP_VERSION = '0.9.22';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -174,7 +174,7 @@ function pushCard() {
   return `<div class="card push-card" id="push-card">
       <h4>Ative os avisos neste celular</h4>
       <p class="small" id="pc-st" style="margin:0 0 12px">${body}</p>
-      ${btn}<button class="block secondary" id="pc-later" style="margin-top:8px">Agora não</button>
+      <div style="display:flex;gap:8px">${btn}<button class="secondary" id="pc-later" style="flex:1">Agora não</button></div>
     </div>`;
 }
 function bindPushCard() {
@@ -244,28 +244,15 @@ const suppliers = () => [...new Set(S.products.map(p => (p.supplier || '').trim(
   .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------- navegação ----------
-// visual do app: 'relevo' (padrão para quem ainda não escolheu), 'atual' (o visual clássico) ou 'relevo-claro' (o mesmo neumórfico, claro). Guardado no aparelho.
-const VISUAL_KEY = 'kf-visual';
-const VISUAIS = ['atual', 'relevo', 'relevo-claro'];
-const COR_TEMA = { atual: '#121A24', relevo: '#1A1E1C', 'relevo-claro': '#E2E9E5' };
-function loadVisual() { try { const v = localStorage.getItem(VISUAL_KEY); return VISUAIS.includes(v) ? v : 'relevo'; } catch { return 'relevo'; } }
-// a pílula do seletor de visual desliza até o botão escolhido (instant: sem animação, ao abrir a tela)
-function moveVisualPill(b, instant) {
-  const pill = document.querySelector('#visual .vis-pill');
-  if (!pill || !b) return;
-  pill.style.transition = instant ? 'none' : '';
-  pill.style.width = b.offsetWidth + 'px';
-  pill.style.transform = `translateX(${b.offsetLeft}px)`;
-}
-function applyVisual(v) {
+// visual único do app: Relevo (versão 0.9.22 removeu os visuais Atual e Relevo Claro)
+const COR_TEMA = '#1A1E1C';
+function applyVisual() {
   const el = document.documentElement;
-  if (v === 'atual') { delete el.dataset.visual; delete el.dataset.tema; }
-  else { el.dataset.visual = 'relevo'; if (v === 'relevo-claro') el.dataset.tema = 'claro'; else delete el.dataset.tema; }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA[v]);
-  // no iPhone a barra de status só muda ao abrir o app de novo; o índice já a define antes da primeira pintura
-  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', v === 'relevo-claro' ? 'default' : 'black-translucent');
+  el.dataset.visual = 'relevo';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_TEMA);
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', 'black-translucent');
 }
-applyVisual(loadVisual());
+applyVisual();
 // confirmação de ações que pedem cuidado: no Relevo é "segurar para confirmar"; no Atual, o aviso de sempre
 function askConfirm(msg) {
   if (document.documentElement.dataset.visual !== 'relevo') return Promise.resolve(confirm(msg));
@@ -691,7 +678,7 @@ function sinceStrip() {
   if (!st.last) return `<div class="since amber"><span class="ic">${I.alert}</span><div><strong>Estoque ainda não foi conferido</strong><small>A primeira conferência aparece aqui.</small></div></div>`;
   if (st.today) return `<div class="since ok"><span class="ic">${I.ok}</span><div><strong>Estoque conferido hoje</strong><small>${fmtTime(st.last.at)} · ${esc(st.last.by)}</small></div></div>`;
   if (!st.days) return `<div class="since gold"><span class="ic">${I.clock}</span><div><strong>${st.pendingToday ? 'Conferência de hoje pendente' : `Próxima conferência: segunda-feira, ${fmtDay(status().next || ymd(now())).slice(0, 5)}`}</strong><small>${lastTxt(st.last)}</small></div></div>`;
-  return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'segunda-feira' : 'segundas-feiras'} sem conferir o estoque</strong><small>${lastTxt(st.last)}</small></div></div>`;
+  return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'Segunda-feira' : 'Segundas-feiras'} sem conferência</strong><small>${lastTxt(st.last)}</small></div></div>`;
 }
 
 // pedidos que passaram do prazo de entrega do fornecedor (versão 0.9.9)
@@ -774,8 +761,22 @@ async function viewDashboard() {
     </div>
     ${clockBanner()}${countBanner()}
     ${lateBanner()}
-    ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
-    ${pushCard()}
+    ${list.length ? `
+    <h3>Pedido sugerido por fornecedor</h3>
+    <p class="small muted sub-lead">Entra o que está abaixo do mínimo e o que vai acabar em até ${FORECAST_HORIZON} dias no ritmo de uso. Com uso registrado, a quantidade cobre ${ORDER_COVER} dias.</p>
+    <div class="card" id="shop">
+      ${list.map(g => `
+        <div class="supplier">
+          <div class="hd"><b>${esc(g.supplier)}${leadOf(g.supplier) ? `<small>${leadText(leadOf(g.supplier))}</small>` : ''}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
+          ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
+          ${(() => { const o = openOf(g.supplier);
+            return o ? `<a class="order-tag ${lateOf(o) ? 'late' : ''}" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ${lateOf(o) ? `atrasado ${plural(lateOf(o), 'dia', 'dias')}` : 'ver pedido'}</a>`
+              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
+                <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
+        </div>`).join('')}
+      <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
+    </div>` : ''}
+
     <section class="radar-card" aria-label="Radar de estoque">
       <div class="face-tap" aria-hidden="true"><div class="shB"><div class="shP"></div></div></div>
       ${sinceStrip()}
@@ -798,21 +799,6 @@ async function viewDashboard() {
 
     ${exp.length ? `<h3>Validade · vencidos e a vencer (${exp.length})</h3><ul class="list" id="elist">${exp.map(prodRow).join('')}</ul>` : ''}
 
-    ${list.length ? `
-    <h3>Pedido sugerido por fornecedor</h3>
-    <p class="small muted sub-lead">Entra o que está abaixo do mínimo e o que vai acabar em até ${FORECAST_HORIZON} dias no ritmo de uso. Com uso registrado, a quantidade cobre ${ORDER_COVER} dias.</p>
-    <div class="card" id="shop">
-      ${list.map(g => `
-        <div class="supplier">
-          <div class="hd"><b>${esc(g.supplier)}${leadOf(g.supplier) ? `<small>${leadText(leadOf(g.supplier))}</small>` : ''}</b><span class="small muted">${plural(g.items.length, 'item', 'itens')}</span></div>
-          ${g.items.map(i => oqRow(g, i, chosen(g, i))).join('')}
-          ${(() => { const o = openOf(g.supplier);
-            return o ? `<a class="order-tag ${lateOf(o) ? 'late' : ''}" href="#pedido/${o.id}">${I.cart}Pedido feito em ${fmtDay(ymd(new Date(o.createdAt))).slice(0, 5)} · ${lateOf(o) ? `atrasado ${plural(lateOf(o), 'dia', 'dias')}` : 'ver pedido'}</a>`
-              : `<div class="sup-actions"><a class="btn secondary small-btn" target="_blank" rel="noopener" data-wa="${esc(g.supplier)}" href="${waHref(g)}">${I.chat}WhatsApp</a>
-                <button type="button" class="small-btn" data-order="${esc(g.supplier)}">${I.cart}Pedido feito</button></div>`; })()}
-        </div>`).join('')}
-      <button class="block gold" id="share">${I.share}Enviar lista de reposição</button>
-    </div>` : ''}
 
     ${openOrders.length ? `<h3>Pedidos em andamento (${openOrders.length})</h3>
     <div class="card orders">${openOrders.map(o => `<a class="it" href="#pedido/${o.id}"><span>${esc(o.supplier)}<small>${plural(o.items.length, 'item', 'itens')} · feito em ${fmtDay(ymd(new Date(o.createdAt)))} por ${esc(o.createdBy || '—')}</small></span>${lateOf(o) ? `<span class="q red">Atrasado ${plural(lateOf(o), 'dia', 'dias')}</span>` : '<span class="q gold">Receber</span>'}</a>`).join('')}</div>` : ''}
@@ -831,6 +817,8 @@ async function viewDashboard() {
         <span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span style="color:var(--gold-ink);font-weight:500">Completar</span></a>`).join('')}
       ${inc.length > 8 ? `<a class="btn secondary block" style="margin-top:8px" href="#estoque/incompleto">Ver todos (${inc.length})</a>` : ''}
     </div>` : ''}
+    ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
+    ${pushCard()}
     <p class="foot">Clínica KF · Estoque ${APP_VERSION}</p>`;
   for (const l of [$('#alist'), $('#wlist'), $('#elist')]) if (l) bindQty(l);
   bindPushCard();
@@ -847,7 +835,7 @@ async function viewDashboard() {
     const left = loadOrderQty();
     for (const i of g.items) delete left[i.id];
     saveOrderQty(left);
-    await db.put('orders', o); cloud.syncSoon(); toast('Pedido registrado. Confira o valor pago de cada item.'); go('#pedido/' + o.id);
+    await db.put('orders', o); cloud.syncSoon(); toast('Pedido registrado. Confira o valor.'); go('#pedido/' + o.id);
   });
   const sh = $('#share');
   if (sh) sh.onclick = async () => {
@@ -1053,7 +1041,7 @@ function bindSuggest(q) {
 let pendingBarcode = '';
 let pendingName = ''; // nome sugerido pela base pública (versão 0.8.2)
 let category = '';
-const FILTERS = [['todos', 'Todos'], ['alerta', 'Repor'], ['atencao', 'No limite'], ['ok', 'Em dia'], ['validade', 'Validade'], ['incompleto', 'Incompletos']];
+const FILTERS = [['todos', 'Todos'], ['alerta', 'Repor'], ['validade', 'Validade']];
 const matchFilter = (p, f) => f === 'alerta' ? isLow(p) : f === 'atencao' ? level(p) === 'atencao'
   : f === 'ok' ? level(p) === 'ok' : f === 'validade' ? ['vencido', 'vence-logo'].includes(expiryLevel(p, now())) : f === 'incompleto' ? missing(p).length > 0 : true;
 
@@ -2084,7 +2072,7 @@ async function viewHistory() {
       <b>${cap(monthName(month))}</b>
       <button type="button" class="secondary icon-btn" id="m-next" aria-label="Próximo mês" ${month >= thisMonth ? 'disabled' : ''}>›</button></div>
     <div class="kpi-grid">
-      <div class="kcard"><span>${I.money}Valor em estoque hoje</span><b>${brl(sv.value)}</b><small>${sv.missing ? `${plural(sv.missing, 'produto', 'produtos')} sem preço` : '<a href="#precos" id="go-prices">Todos com preço · revisar</a>'}</small></div>
+      <div class="kcard"><span>${I.money}Valor hoje</span><b>${brl(sv.value)}</b><small>${sv.missing ? `${plural(sv.missing, 'produto', 'produtos')} sem preço` : '<a href="#precos" id="go-prices">Todos com preço · revisar</a>'}</small></div>
       <div class="kcard"><span>${I.cart}Gasto no mês</span><b>${brl(ms.spend)}</b><small>Entradas de mercadoria</small></div>
       <div class="kcard ${ms.losses ? 'bad' : ''}"><span>${I.trash}Perdas (vencidos)</span><b>${brl(ms.losses)}</b><small>${plural(ms.lossUnits, 'unidade descartada', 'unidades descartadas')}</small></div>
       <div class="kcard ${cNao ? 'bad' : ''}"><span>${I.check}Conferências</span><b>${cFeitas} de ${mrows.length}</b><small>segundas-feiras${cJust ? ` · ${cJust} justificado${cJust > 1 ? 's' : ''}` : ''}${cNao ? ` · ${cNao} sem justificativa` : ''}</small></div>
@@ -2274,14 +2262,6 @@ async function viewSettings() {
   main().innerHTML = `
     <div class="eyebrow">Ajustes</div>
     <h2>Conta e clínica</h2>
-    <h3>Visual</h3>
-    <div class="card">
-      <div class="toggle" id="visual" role="group" aria-label="Visual do app"><span class="vis-pill" aria-hidden="true"></span>
-        <button type="button" data-v="atual" class="${loadVisual() === 'atual' ? 'on' : ''}" aria-pressed="${loadVisual() === 'atual'}">Atual</button>
-        <button type="button" data-v="relevo" class="${loadVisual() === 'relevo' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo'}">Relevo</button>
-        <button type="button" data-v="relevo-claro" class="${loadVisual() === 'relevo-claro' ? 'on' : ''}" aria-pressed="${loadVisual() === 'relevo-claro'}">Relevo claro</button>
-      </div>
-    </div>
     <div class="card">
       <div><b>${esc(S.profile.name)}</b> <span class="muted">(${isOwner() ? 'dono' : 'funcionário'})</span></div>
       <div class="small muted">${esc(S.profile.email || '')}</div>
@@ -2335,14 +2315,6 @@ async function viewSettings() {
   };
   info();
   $('#sync-now').onclick = async () => { await cloud.requestSync(); info(); toast(syncText(cloud.state)); };
-  for (const b of $$('#visual button')) b.onclick = async () => {
-    try { localStorage.setItem(VISUAL_KEY, b.dataset.v); } catch { /* sem espaço */ }
-    applyVisual(b.dataset.v);
-    // a pílula é marcada aqui: a tela não é redesenhada, então o estado ativo tem de mudar nos botões
-    for (const x of $$('#visual button')) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }
-    moveVisualPill(b, false);
-  };
-  moveVisualPill($('#visual button.on'), true);
   $('#logout').onclick = async () => {
     const n = await cloud.countPending();
     if (n && !await askConfirm(`${n === 1 ? 'Há 1 alteração ainda não enviada' : `Há ${n} alterações ainda não enviadas`}. Se sair agora, ${n === 1 ? 'ela será perdida' : 'elas serão perdidas'}. Sair mesmo assim?`)) return;

@@ -71,6 +71,33 @@ async function waitHash(page, prefix) {
 }
 // espera a animação de entrada (fade-up) terminar antes de cada captura numerada, senão sai tela apagada
 const shot = async (page, name) => { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+// posição do aviso temporário (toast): a distância até a barra de abas tem de ser a mesma em todas as telas
+const avisoPos = async (page, rotulo) => {
+  await page.waitForSelector('.toast', { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(700); // animação de entrada terminada
+  const r = await page.evaluate(() => {
+    const t = document.querySelector('.toast'); if (!t) return null;
+    const b = t.getBoundingClientRect(), tab = document.querySelector('nav.tabs')?.getBoundingClientRect();
+    return { texto: t.textContent, fundoAvisoAteBarra: tab ? Math.round(tab.top - b.bottom) : null };
+  });
+  console.log(`  aviso ${rotulo}: ${JSON.stringify(r)}`);
+  return r;
+};
+// medição de rolagem lateral: scrollWidth da página e os elementos que passam da borda (right > largura da tela)
+const medir = async (page, rotulo) => {
+  const m = await page.evaluate(() => {
+    const w = window.innerWidth;
+    const fora = [...document.querySelectorAll('body *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > w + 0.5; })
+      .map(e => ({ tag: e.tagName.toLowerCase(), cls: String(e.className?.baseVal ?? e.className).slice(0, 60), id: e.id, right: Math.round(e.getBoundingClientRect().right) }));
+    const cartoes = [...document.querySelectorAll('.card, .since, .kcard, .banner, .stat, .kpi, .radar-card')];
+    const cortados = [];
+    for (const c of cartoes) { const cb = c.getBoundingClientRect(); if (!cb.width) continue;
+      for (const e of c.querySelectorAll('*')) { const b = e.getBoundingClientRect(); if (b.width && (b.right > cb.right + 1 || b.left < cb.left - 1)) { cortados.push({ cartao: c.className.toString().slice(0, 30), el: e.tagName.toLowerCase() + '.' + String(e.className?.baseVal ?? e.className).slice(0, 30) }); break; } } }
+    return { w, sw: document.documentElement.scrollWidth, fora: fora.slice(0, 8), total: fora.length, cortados: cortados.slice(0, 8), totalCortados: cortados.length };
+  });
+  console.log(`  medida ${rotulo}: largura ${m.w}, scrollWidth ${m.sw}, elementos passando da borda ${m.total}, conteúdo fora do cartão ${m.totalCortados}`, m.total ? JSON.stringify(m.fora) : '', m.totalCortados ? JSON.stringify(m.cortados) : '');
+  return m;
+};
 // espera a sincronização terminar
 const synced = page => page.evaluate(async () => { await window.__app.cloud.requestSync(); await window.__app.idle(); return window.__app.cloud.state; });
 async function signup(page, { name, email, code }) {
@@ -195,6 +222,7 @@ try {
   let r1, r2, r3;
   await step('cadastra produto com foto e gera desenho de traço', async () => {
     r1 = await addProduct(page, { name: 'Luva de Procedimento M', qty: 10, min: 4, file: 'produto.jpg' });
+    await avisoPos(page, 'produto cadastrado (Estoque)');
     assert.deepEqual(r1.dims, { lw: 800, lh: 600, ow: 1200, oh: 900 });
     // desenho: fundo branco com traço escuro numa fração razoável da imagem
     const ink = await page.evaluate(async () => {
@@ -433,6 +461,7 @@ try {
     const id = await op.locator('li.prod', { hasText: 'Gaze' }).getAttribute('data-id');
     await nav(op, '#produto/' + id);
     await op.click('#del');
+    await avisoPos(op, 'produto excluído (Estoque)');
     await waitHash(op, '#estoque');
     await synced(op);
     await synced(page);
@@ -508,7 +537,7 @@ try {
     assert.equal(await op.inputValue('#shop .oi-row:has-text("Agulha 31G") input.n'), '2');
     assert.equal((await op.textContent('#shop .oi-row:has-text("Agulha 31G") .of')).trim(), 'sugerido');
     await op.waitForFunction(() => document.querySelectorAll('.radar .blip').length >= 1);
-    assert.match(await op.textContent('.radar-card .since'), /segunda-feira sem conferir o estoque|Estoque conferido hoje|Conferência de hoje pendente|Próxima conferência/);
+    assert.match(await op.textContent('.radar-card .since'), /segunda-feira sem conferência|Estoque conferido hoje|Conferência de hoje pendente|Próxima conferência/);
     console.log('       aviso do radar:', (await op.textContent('.radar-card .since')).replace(/\s+/g, ' ').trim());
     await shot(op, '11-painel-radar');
     await nav(op, '#estoque/alerta');
@@ -627,6 +656,7 @@ try {
     await nav(op, '#estoque'); await nav(op, '#painel');
     assert.equal(await op.inputValue('.supplier:has-text("Mercado Livre") .oi-row:has-text("Agulha 31G") input.n'), '12');
     await grp.locator('[data-order]').click();
+    await avisoPos(op, 'pedido registrado (Pedido)');
     // Pedido feito abre o pedido para conferir quantidade e valor pago
     await waitHash(op, '#pedido/');
     await op.waitForSelector('#ped .pi');
@@ -640,6 +670,8 @@ try {
     // fornecedor: lista dos já cadastrados
     assert.ok((await op.$$eval('#o-sup option', els => els.map(e => e.textContent))).length >= 3);
     await op.waitForTimeout(400);
+    await op.setViewportSize({ width: 390, height: 844 }); await op.waitForTimeout(500);
+    { const med = await medir(op, 'dono pedido de compra (390)'); assert.ok(med.sw <= med.w, `pedido de compra: rolagem lateral (scrollWidth ${med.sw} > ${med.w})`); }
     await op.screenshot({ path: path.join(SHOTS, 'qa', 'pedido-tela.png') });
     // depois do pedido feito, o ajuste no painel muda o próprio pedido
     await nav(op, '#painel');
@@ -853,6 +885,7 @@ try {
         // nada pode passar da largura da tela
         const over = await pg.evaluate(() => [...document.querySelectorAll('main *')].filter(e => { if (e.closest('.face-tap, .chips, .hscroll')) return false; const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.left < -1); }).slice(0, 5).map(e => e.tagName + '.' + e.className + '#' + e.id));
         assert.deepEqual(over, [], `${who} ${r}: elementos passando da tela`);
+        const med = await medir(pg, `${who} ${r}`); assert.ok(med.sw <= med.w, `${who} ${r}: rolagem lateral (scrollWidth ${med.sw} > ${med.w})`);
         if (r.startsWith('#editar')) { await pg.evaluate(() => document.querySelector('.vrow, .lot-note').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300); await pg.screenshot({ path: path.join(SHOTS, 'qa', 'vrow.png') }); }
         await pg.screenshot({ path: path.join(SHOTS, 'qa', `${who}-${r.slice(1).replace(/\//g, '_').slice(0, 20)}.png`), fullPage: true });
         // a tela como aparece no celular (topo), para revisar o vidro (Liquid Glass) em todas as telas
@@ -940,7 +973,7 @@ try {
     await nav(op, '#painel');
     await op.waitForFunction(() => document.querySelector('.since')?.classList.contains('red'));
     assert.match(await op.textContent('.since .n'), /^2$/);
-    assert.match(await op.textContent('.since'), /segundas-feiras sem conferir o estoque/);
+    assert.match(await op.textContent('.since'), /segundas-feiras sem conferência/);
     const lu = fake.tables.produtos.find(p => p.nome === 'Agulha 31G');
     await nav(op, '#produto/' + lu.id);
     console.log('       consumo (Agulha 31G):', (await op.textContent('.stats')).replace(/\s+/g, ' ').trim().slice(0, 160));
