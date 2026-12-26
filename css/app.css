@@ -1639,3 +1639,8 @@ html[data-visual="relevo"] .bar { position: relative; isolation: isolate; overfl
 html[data-visual="relevo"] .bar > i { opacity: 0; }
 html[data-visual="relevo"] .qty { position: relative; isolation: isolate; }
 html[data-visual="relevo"] .qty > .liquid-cv { z-index: -1; }
+/* pedido sugerido: ícone do produto à esquerda do nome; "ideal 1" não quebra no meio */
+.oi-head { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.oi-head .thumb { flex: none; }
+.oi-head .nm { min-width: 0; flex: 1; }
+.nw { white-space: nowrap; }
