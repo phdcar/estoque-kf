@@ -785,6 +785,16 @@ async function viewDashboard() {
       </div>
     </section>
 
+    ${inc.length ? `
+    <h3 data-inc>Cadastro incompleto (${inc.length})</h3>
+    <div class="card small inc-card${incOpen ? ' open' : ''}" id="inc-card">
+      <button type="button" class="inc-open" id="inc-toggle" aria-expanded="${incOpen ? 'true' : 'false'}" aria-controls="inc-body"><span class="inc-title">${stockValue(S.products).missing ? plural(stockValue(S.products).missing, 'produto sem preço cadastrado', 'produtos sem preço cadastrado') : `Faltam dados em ${plural(inc.length, 'produto', 'produtos')}`}</span><span class="inc-ico" aria-hidden="true"><svg class="ic-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ic-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+      <div class="inc-body" id="inc-body"><div class="inc-inner">
+        ${stockValue(S.products).missing ? `<p class="muted inc-why">Sem preço, o valor do estoque fica incompleto.</p><a class="btn secondary block fill-prices" href="#precos">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
+        ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i}" data-focus="${FOCO[missing(p)[0]] || 'fn'}" href="#editar/${p.id}"><span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span class="inc-go">Completar</span></a>`).join('')}
+        ${inc.length > 8 ? `<a class="inc-all" href="#estoque/incompleto">Ver lista completa (${inc.length}) ›</a>` : ''}
+      </div></div>
+    </div>` : ''}
     <h3>Radar · abaixo do mínimo (${alerts.length})</h3>
     ${alerts.length ? `<ul class="list" id="alist">${alerts.map(prodRow).join('')}</ul>`
       : `<div class="card empty">${I.ok}<p>Nenhum produto abaixo do mínimo.</p></div>`}
@@ -817,16 +827,6 @@ async function viewDashboard() {
 
     ${atn.length ? `<h3>No limite (${atn.length})</h3><ul class="list" id="wlist">${atn.map(prodRow).join('')}</ul>` : ''}
 
-    ${inc.length ? `
-    <h3 data-inc>Cadastro incompleto (${inc.length})</h3>
-    <div class="card small inc-card${incOpen ? ' open' : ''}" id="inc-card">
-      <button type="button" class="inc-open" id="inc-toggle" aria-expanded="${incOpen ? 'true' : 'false'}" aria-controls="inc-body"><span class="inc-title">${stockValue(S.products).missing ? plural(stockValue(S.products).missing, 'produto sem preço cadastrado', 'produtos sem preço cadastrado') : `Faltam dados em ${plural(inc.length, 'produto', 'produtos')}`}</span><span class="inc-ico" aria-hidden="true"><svg class="ic-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ic-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
-      <div class="inc-body" id="inc-body"><div class="inc-inner">
-        ${stockValue(S.products).missing ? `<p class="muted inc-why">Sem preço, o valor do estoque fica incompleto.</p><a class="btn secondary block fill-prices" href="#precos">${I.money}Preencher preços (${stockValue(S.products).missing} faltando)</a>` : ''}
-        ${inc.slice(0, 8).map((p, i) => `<a class="it inc-row" style="--i:${i}" data-focus="${FOCO[missing(p)[0]] || 'fn'}" href="#editar/${p.id}"><span>${esc(p.name)}<br><span class="muted">Falta: ${missing(p).join(', ')}</span></span><span class="inc-go">Completar</span></a>`).join('')}
-        ${inc.length > 8 ? `<a class="inc-all" href="#estoque/incompleto">Ver lista completa (${inc.length}) ›</a>` : ''}
-      </div></div>
-    </div>` : ''}
     ${isOwner() ? `<div id="offers">${offersCard(cachedDrops())}</div>` : ''}
     ${pushCard()}
     <p class="foot">Clínica KF · Estoque ${APP_VERSION}</p>`;
