@@ -781,7 +781,7 @@ async function viewDashboard() {
         <a class="kpi green${sm.ok?'':' zero'}" href="#estoque/ok"><span><i style="background:#9ED2B5"></i>Em dia</span><b>${sm.ok}</b></a>
         <a class="kpi ${sm.vencido ? 'red' : 'gray'}${sm.vencido?'':' zero'}" href="#estoque/validade"><span><i style="background:#C99A92"></i>Vencidos</span><b>${sm.vencido}</b></a>
         <a class="kpi amber" href="#estoque/validade"><span><i style="background:#E8C27A"></i>Vencem em ${EXPIRY_SOON} dias</span><b>${sm.venceLogo}</b></a>
-        <a class="kpi gray" href="#estoque/incompleto"><span><i style="background:#9A9284"></i>Cadastro incompleto</span><b>${sm.incompleto}</b></a>
+        <a class="kpi gray${sm.incompleto ? ' inc-kpi' : ''}" href="#estoque/incompleto"><span><i style="background:#9A9284"></i>Cadastro incompleto</span><b>${sm.incompleto}</b></a>
       </div>
     </section>
 

@@ -1675,12 +1675,8 @@ html[data-visual="relevo"] .link-btn { background: none; box-shadow: none; borde
 
 /* cadastro incompleto no Painel: cartão de relevo com aro coral que pulsa (nunca some); abre no próprio lugar e o resto do Painel recua */
 .card.inc-card { position: relative; isolation: isolate; }
-.card.inc-card { animation: incPulse 2.4s ease-in-out infinite; }
-.card.inc-card.open { animation: none; box-shadow: var(--up), 0 0 0 2px var(--coral); }
-@keyframes incPulse {
-  0%, 100% { box-shadow: var(--up), 0 0 0 2px rgba(255, 107, 48, .85); }
-  50% { box-shadow: var(--up), 0 0 0 5px rgba(255, 107, 48, 1); }
-}
+.card.inc-card { box-shadow: var(--up), 0 0 0 2px var(--coral); }
+.card.inc-card.open { box-shadow: var(--up), 0 0 0 2px var(--coral); }
 /* o cabeçalho é texto, sem pílula dentro do cartão */
 .card.inc-card .inc-open { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .inc-title { color: var(--coral); font-weight: 600; font-size: 17px; line-height: 1.3; }
@@ -1705,7 +1701,17 @@ main.inc-staged > :not(#inc-card):not([data-inc]) { animation: none !important; 
 #f input.need { box-shadow: var(--dn), 0 0 0 2px var(--coral); }
 #f label.need-l { color: var(--coral); }
 @media (prefers-reduced-motion: reduce) {
-  .card.inc-card { animation: none; box-shadow: var(--up), 0 0 0 2px var(--coral); }
   .inc-body, .inc-inner, .inc-ico svg, main > * { transition: none; }
   .card.inc-card.open .inc-row { animation: none; }
 }
+
+/* Relevo: bloco "Cadastro incompleto" em coral com glow enquanto houver item; com zero volta ao neutro */
+html[data-visual="relevo"] .radar-card .kpi.inc-kpi b, html[data-visual="relevo"] .radar-card .kpi.inc-kpi span { color: var(--coral); }
+html[data-visual="relevo"] .radar-card .kpi.inc-kpi i { background: var(--coral) !important; }
+html[data-visual="relevo"] .radar-card .kpi.inc-kpi { animation: incGlow 2.4s ease-in-out infinite; }
+@keyframes incGlow {
+  0%, 100% { box-shadow: var(--ups), 0 0 0 1.5px rgba(242, 112, 74, .6), 0 0 12px 2px rgba(242, 112, 74, .18); }
+  50% { box-shadow: var(--ups), 0 0 0 2px rgba(242, 112, 74, 1), 0 0 22px 6px rgba(242, 112, 74, .42); }
+}
+@media (prefers-reduced-motion: reduce) { html[data-visual="relevo"] .radar-card .kpi.inc-kpi { animation: none; } }
+html[data-visual="relevo"] .radar-card .kpi.inc-kpi i svg, html[data-visual="relevo"] .radar-card .kpi.inc-kpi i { color: #fff; }
