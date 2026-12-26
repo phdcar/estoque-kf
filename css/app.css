@@ -1715,3 +1715,6 @@ html[data-visual="relevo"] .radar-card .kpi.inc-kpi { animation: incGlow 2.4s ea
 }
 @media (prefers-reduced-motion: reduce) { html[data-visual="relevo"] .radar-card .kpi.inc-kpi { animation: none; } }
 html[data-visual="relevo"] .radar-card .kpi.inc-kpi i svg, html[data-visual="relevo"] .radar-card .kpi.inc-kpi i { color: #fff; }
+
+/* iPhone: segurar um bloco ou link não abre a prévia nem o menu do Safari (touch-callout); campos de texto continuam normais */
+*:not(input):not(textarea):not(select) { -webkit-touch-callout: none; }
