@@ -15,7 +15,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.29';
+export const APP_VERSION = '0.9.32';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -287,9 +287,11 @@ function askConfirm(msg) {
   return new Promise(resolve => {
     const ov = document.createElement('div');
     ov.className = 'overlay hold-ov';
-    ov.innerHTML = `<div class="hold-box"><p>${esc(msg)}</p>
-      <button type="button" class="hold-yes"><span class="fill"></span><span class="lbl">Segure para confirmar</span></button>
-      <button type="button" class="secondary hold-no">Cancelar</button></div>`;
+    // a pergunta em destaque e a consequência abaixo; o rótulo é repetido dentro do preenchimento para trocar de cor junto com ele
+    const [, ask, why] = msg.match(/^([^?]*\?)\s*([^]*)$/) || [msg, msg, ''];
+    ov.innerHTML = `<div class="hold-box" role="alertdialog" aria-modal="true" aria-label="${esc(msg)}"><p><strong>${esc(ask)}</strong>${why ? ` <span>${esc(why)}</span>` : ''}</p>
+      <button type="button" class="hold-yes"><span class="lbl">Segure para confirmar</span><span class="fill" aria-hidden="true">Segure para confirmar</span></button>
+      <button type="button" class="secondary hold-no">Voltar</button></div>`;
     document.body.append(ov);
     const yes = ov.querySelector('.hold-yes');
     let timer = null;
@@ -1318,9 +1320,11 @@ function productExtras(p) {
       ${lots.length ? `<ul class="lots">${lots.map((l, i) => {
         const days = Math.round((Date.parse(l.expiry + 'T12:00:00') - now().getTime()) / 864e5);
         const tone = days < 0 ? 'red' : days <= EXPIRY_SOON ? 'amber' : '';
-        return `<li class="${tone}"><div><b>${fmtDay(l.expiry)}</b>${i === 0 ? ' <span class="pill gold">Usar primeiro</span>' : ''}
-          <small>${days < 0 ? `Venceu há ${-days} ${-days === 1 ? 'dia' : 'dias'}` : days === 0 ? 'Vence hoje' : `Vence em ${days} ${days === 1 ? 'dia' : 'dias'}`} · <button type="button" class="link-btn lot-ed" data-lot-edit="${l.id}">Alterar</button></small></div>
-          <span class="q">${l.qty} un</span>${days < 0 ? `<button type="button" class="danger small-btn" data-discard="${l.id}">Descartar</button>` : ''}</li>`; }).join('')}</ul>`
+        return `<li class="${tone}"><div class="lot-t"><b>${fmtDay(l.expiry)}</b>${i === 0 ? ' <span class="pill gold">Usar primeiro</span>' : ''}</div>
+          <span class="q">${l.qty} un</span>
+          <small>${days < 0 ? `Venceu há ${-days} ${-days === 1 ? 'dia' : 'dias'}` : days === 0 ? 'Vence hoje' : `Vence em ${days} ${days === 1 ? 'dia' : 'dias'}`}</small>
+          <button type="button" class="link-btn lot-ed" data-lot-edit="${l.id}">Alterar</button>
+          ${days < 0 ? `<button type="button" class="danger small-btn" data-discard="${l.id}">Descartar</button>` : ''}</li>`; }).join('')}</ul>`
         : `<p class="muted small" style="margin-top:0">Nenhum lote separado. ${p.expiry ? `Validade única: ${fmtDay(p.expiry)}.` : ''}</p>`}
       ${loose > 0 ? `<p class="small muted">${plural(loose, 'unidade', 'unidades')} sem lote informado.</p>
       <form class="inline-form" id="lot-f"><div class="row"><div><label for="lot-d">Validade do lote</label><input type="date" id="lot-d"></div>
@@ -1501,7 +1505,7 @@ async function viewOrder(id) {
     <form id="rcv" class="card order-items hidden" novalidate>
       <p class="small muted" style="margin:0 0 4px">Confira o que chegou e a validade de cada item. Tudo entra no estoque de uma vez, com o valor pago.</p>
       <div id="rcv-items"></div>
-      <div id="rerr" class="banner red hidden"></div>
+      <div id="rerr" class="banner red hidden" role="alert"></div>
       <button type="submit" class="block">${I.inbox}Lançar no estoque</button>
     </form>
     <p><button type="button" class="block danger" id="o-cancel">Cancelar pedido</button></p>`;
@@ -1633,7 +1637,15 @@ async function viewOrder(id) {
   $('#rcv').onsubmit = async e => {
     e.preventDefault();
     await q;
-    const err = t => { const b = $('#rerr'); b.textContent = t; b.classList.remove('hidden'); };
+    // a mensagem aparece no próprio item, logo acima do campo que falta, e a tela rola até ela
+    $$('#rcv input').forEach(i => i.classList.remove('invalid'));
+    const err = (t, el, field) => {
+      const b = $('#rerr');
+      b.textContent = t; b.classList.remove('hidden');
+      $('.row', el).before(b);
+      field.classList.add('invalid'); field.focus({ preventScroll: true });
+      b.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
     const ord = await db.get('orders', o.id);
     const products = [], moves = [], items = [];
     for (const el of $$('#rcv-items .oi')) {
@@ -1641,10 +1653,10 @@ async function viewOrder(id) {
       const cur = await db.get('products', i.id);
       if (!cur || cur.deleted || !$('.r-q', el)) { items.push({ ...i, received: 0 }); continue; }
       const typed = Number($('.r-q', el).value);
-      if (!Number.isInteger(typed) || typed < 0) return err(`Quantidade inválida em ${i.name}.`);
+      if (!Number.isInteger(typed) || typed < 0) return err('Quantidade inválida.', el, $('.r-q', el));
       const got = i.box ? typed * i.box : typed;
       const d = $('.r-d', el)?.value || '';
-      if (got > 0 && cur.expiry !== NO_EXPIRY && !d) return err(`Informe a validade de ${i.name} (ou mude a quantidade para 0).`);
+      if (got > 0 && cur.expiry !== NO_EXPIRY && !d) return err('Informe a validade, ou mude a quantidade para 0.', el, $('.r-d', el));
       items.push({ ...i, received: got });
       if (!got) continue;
       const price = i.price ?? cur.price ?? null;
@@ -1772,7 +1784,7 @@ async function viewForm(id) {
       <label for="bc">Código de barras</label>
       <div class="bc-row"><input id="bc" type="text" inputmode="numeric" maxlength="40" value="${esc(p?.barcode || pendingBarcode || '')}" placeholder="Opcional">
         <button type="button" class="secondary icon-btn" id="bc-scan" aria-label="Ler código de barras com a câmera">${I.scan}</button></div>
-      ${isOwner() ? `<a class="small-link" href="#precos">${I.money}Atualizar preços de todos os produtos de uma vez</a>` : ''}
+      ${isOwner() ? `<a class="small-link" href="#precos">${I.money}Atualizar preços de todos os produtos</a>` : ''}
       <div class="hint">O preço mostra quanto dinheiro está no estoque e quanto se gasta por mês. O código de barras deixa a conferência mais rápida.</div>
       <label>Foto</label>
       <div class="row">
