@@ -1860,6 +1860,82 @@ html[data-visual="relevo"] .fold-pad > .sub-lead { margin: 0 4px 14px; }
   html[data-visual="relevo"] .qed-lv > i, html[data-visual="relevo"] li.prod .bar > i { transition: none; }
   html[data-visual="relevo"] .qed .qed-v, html[data-visual="relevo"] li.prod .qpill.pulse, html[data-visual="relevo"] li.prod .qpill.pulse .n { animation: none; }
 }
+/* ---------- versão 0.9.32: pedidos, cadastro, lotes e "segurar para confirmar" no mesmo relevo ---------- */
+/* cores que faltavam em cada tema: rosa/creme do visual antigo no claro; vermelho, âmbar e verde escuros demais no escuro */
+html[data-visual="relevo"] { --gold-hi: var(--accent); --track: #CCD3CE; }
+html[data-visual="relevo"][data-tema="escuro"] { --track: #161A18; --red: #FF8A80; --amber: #F0B27A; --green: #8FD0B3; }
+/* véu das sobreposições: claro no claro, para o cartão ter o mesmo relevo das outras telas */
+html[data-visual="relevo"]:not([data-tema="escuro"]) .overlay { background: rgba(218,223,219,.88); }
+html[data-visual="relevo"]:not([data-tema="escuro"]) .hold-ov { background: rgba(218,223,219,.8); }
+/* segurar para confirmar */
+html[data-visual="relevo"] .hold-box { padding: 28px 22px 22px; text-align: center; border-radius: 30px; }
+html[data-visual="relevo"] .hold-box p { margin: 0 0 26px; }
+html[data-visual="relevo"] .hold-box p strong { display: block; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance; }
+html[data-visual="relevo"] .hold-box p span { display: block; margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--label2); text-wrap: balance; }
+html[data-visual="relevo"] .hold-yes { margin-bottom: 14px; font-weight: 600; -webkit-user-select: none; user-select: none; touch-action: none; }
+html[data-visual="relevo"] .hold-yes.holding { color: var(--red); }
+html[data-visual="relevo"] .hold-yes .fill { inset: 0; width: auto; display: flex; align-items: center; justify-content: center; z-index: 2; color: #fff; opacity: 1; border-radius: inherit;
+  background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%); -webkit-clip-path: inset(0 100% 0 0); clip-path: inset(0 100% 0 0); }
+html[data-visual="relevo"] .hold-yes.holding .fill { animation-name: holdClip; }
+@keyframes holdClip { to { -webkit-clip-path: inset(0 0 0 0); clip-path: inset(0 0 0 0); } }
+html[data-visual="relevo"] .hold-box button.hold-no { min-height: 54px; border-radius: 27px; }
+html[data-visual="relevo"] .hold-box button:is(.leave-no, .leave-yes) { width: 100%; min-height: 54px; border-radius: 27px; }
+html[data-visual="relevo"] .hold-box .leave-no { margin-bottom: 14px; color: #fff; background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%); box-shadow: 0 8px 18px rgba(255,107,48,.26), inset 1px 2px 4px rgba(255,255,255,.4); }
+/* unidade ou caixa: trilho afundado, escolha em relevo coral */
+html[data-visual="relevo"] .useg { background: var(--bg); box-shadow: var(--dns); border: 0; border-radius: 22px; padding: 4px; gap: 4px; }
+html[data-visual="relevo"] .useg button { min-height: 36px; padding: 4px 16px; border-radius: 18px; background: none; box-shadow: none; color: var(--label2); font-weight: 600; }
+html[data-visual="relevo"] .useg button.on { background: var(--coral); color: #fff; box-shadow: 0 3px 8px rgba(255,107,48,.3), inset 1px 2px 3px rgba(255,255,255,.35); }
+/* pedidos */
+html[data-visual="relevo"] .orders .q.gold { color: var(--accent); font-weight: 600; }
+html[data-visual="relevo"] .pi-h .lt, html[data-visual="relevo"] .o-total b { color: var(--text); }
+html[data-visual="relevo"] .o-total b { font-weight: 700; letter-spacing: -.03em; }
+html[data-visual="relevo"] .o-total { border-top: 1px solid var(--hair); }
+html[data-visual="relevo"] .oi:has(+ .o-total) { border-bottom: 0; }
+html[data-visual="relevo"] .sup-pick { border: 0; background: var(--bg); box-shadow: var(--ups); min-height: 44px; padding: 0 18px; border-radius: 22px; color: var(--accent); }
+html[data-visual="relevo"] #rcv { padding-top: 20px; }
+html[data-visual="relevo"] #rcv .oi:first-child { padding-top: 14px; }
+html[data-visual="relevo"] #rcv .nd-note { min-height: 56px; }
+html[data-visual="relevo"] #rcv #rerr { margin: 14px 0 4px; }
+/* cadastro: aviso com o vermelho só no ícone, caixa de marcar e aviso de lotes em relevo, calendário visível */
+html[data-visual="relevo"] :is(#err, #rerr):not(.hidden) { display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.35; }
+html[data-visual="relevo"] body :is(#err, #rerr)::before { content: '!'; position: static; flex: none; width: 24px; height: 24px; border-radius: 50%; padding: 0; -webkit-mask: none; mask: none; display: grid !important; place-items: center; background: var(--red); color: var(--bg); font-size: 15px; font-weight: 800; }
+html[data-visual="relevo"] #f #err { margin: 6px 0 20px !important; }
+html[data-visual="relevo"] input.invalid { box-shadow: var(--dn), 0 0 0 2px var(--red); }
+html[data-visual="relevo"] :is(label.nd, .ps-use, .ps-exp) input { -webkit-appearance: none; appearance: none; flex: none; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 9px; background: var(--bg) center / 16px no-repeat; box-shadow: var(--dns), 0 0 0 1px var(--line); }
+html[data-visual="relevo"] :is(label.nd, .ps-use, .ps-exp) input:checked { background-color: var(--coral); box-shadow: 0 3px 8px rgba(255,107,48,.3);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8'/%3E%3C/svg%3E"); }
+html[data-visual="relevo"] input[type=date]::-webkit-calendar-picker-indicator { opacity: 0; } /* o campo inteiro já mostra dd/mm/aaaa; o ícone do navegador cobria o ano */
+html[data-visual="relevo"] .row:has(input[type=date], .nd-note) input:not([type=checkbox]) { min-height: 56px; }
+html[data-visual="relevo"] .lot-note { border: 0; border-radius: 18px; padding: 16px; background: var(--bg); box-shadow: var(--dns); color: var(--label2); line-height: 1.45; }
+html[data-visual="relevo"] .lot-note b { color: var(--text); }
+/* lotes: data e quantidade na mesma linha, situação e Alterar na de baixo, Descartar inteiro */
+html[data-visual="relevo"] ul.lots li:not(.editing) { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding: 14px 0 6px; }
+html[data-visual="relevo"] ul.lots li:first-child { padding-top: 0; }
+html[data-visual="relevo"] ul.lots:last-child { margin-bottom: -12px; }
+html[data-visual="relevo"] ul.lots .lot-t { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+html[data-visual="relevo"] ul.lots li b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+html[data-visual="relevo"] ul.lots li .q { font-weight: 600; color: var(--text); text-align: right; }
+html[data-visual="relevo"] ul.lots li small { font-size: 14px; margin: 0; color: var(--label2); }
+html[data-visual="relevo"] ul.lots li.red small { color: var(--red); }
+html[data-visual="relevo"] ul.lots li.amber small { color: var(--amber); }
+html[data-visual="relevo"] ul.lots .lot-ed { justify-self: end; min-height: 44px; margin: 0; padding: 0 0 0 16px; font-size: 15px; font-weight: 500; }
+html[data-visual="relevo"] ul.lots [data-discard] { grid-column: 1 / -1; width: 100%; margin: 4px 0 14px; }
+
+html[data-visual="relevo"] .box-f:not(.hidden) { background: var(--bg); box-shadow: var(--dns); border: 0; border-radius: 22px; }
+/* pedido sugerido: nome do produto na largura toda; unidade/caixa e quantidade na linha de baixo */
+html[data-visual="relevo"] .supplier .oi-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 18px 0; }
+html[data-visual="relevo"] .oi-row :is(.oi-head, .nm) { display: contents; }
+html[data-visual="relevo"] .oi-row .nm > a { grid-column: 2 / -1; font-weight: 500; }
+html[data-visual="relevo"] .oi-row.off .nm > a { opacity: .42; }
+html[data-visual="relevo"] .oi-row .uline { grid-column: 1 / 3; grid-row: 2; margin: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+html[data-visual="relevo"] .oi-row .uline .eq { padding-left: 18px; }
+html[data-visual="relevo"] .oi-row .oq { grid-column: 3; grid-row: 2; align-self: start; }
+html[data-visual="relevo"] .order-tag { border: 0; border-radius: 18px; min-height: 44px; background: var(--bg); box-shadow: var(--ups); }
+/* folha com as sugestões da foto: ainda era azul-marinho do visual antigo */
+html[data-visual="relevo"] .photo-sheet { background: rgba(218,223,219,.8); }
+html[data-visual="relevo"][data-tema="escuro"] .photo-sheet { background: rgba(26,30,28,.84); }
+html[data-visual="relevo"] .ps-box { background: var(--bg); color: var(--text); border: 0; border-radius: 30px 30px 0 0; box-shadow: var(--up); }
+
 /* previsão "acaba hoje / em N dias" legível no claro (antes, rosa claro sobre fundo claro) */
 html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.red-soft { color: var(--red); }
 html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.fc.amber { color: var(--amber); }

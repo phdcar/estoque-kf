@@ -70,6 +70,8 @@ async function device(label) {
 }
 // navega e espera a tela terminar de desenhar (a renderização é assíncrona)
 async function nav(page, hash) {
+  // atalho do teste: abandona um cadastro preenchido sem passar pela pergunta (ela tem passo próprio)
+  await page.evaluate(() => { const f = document.querySelector('#main form#f'); if (f) delete f.dataset.dirty; }).catch(() => {});
   await page.goto(URL + hash);
   await page.waitForFunction(() => !!window.__app);
   await page.evaluate(() => window.__app.idle());
@@ -977,12 +979,23 @@ try {
     await nav(op, '#editar/' + id);
     await op.fill('#nm', 'Álcool 70% 1L teste');
     await op.evaluate(() => document.activeElement.blur());
-    let asked = '';
-    const onDlg = d => { asked = d.message(); };
-    op.on('dialog', onDlg);
-    await right(300);
-    op.off('dialog', onDlg);
-    assert.match(asked, /Sair sem salvar/);
+    const sobre = h => op.evaluate(h => { document.querySelector(h).click(); }, h);
+    const perguntou = async () => { await op.waitForSelector('.leave-yes'); assert.match(await op.textContent('.hold-box'), /sair sem salvar/i); assert.equal(await hash(), '#editar/' + id, 'fica no cadastro enquanto pergunta'); };
+    const digitado = () => op.inputValue('#nm');
+    // trocar de app e voltar não apaga o que foi digitado
+    await op.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await op.evaluate(() => window.__app.idle());
+    assert.equal(await digitado(), 'Álcool 70% 1L teste', 'trocar de app não apaga');
+    // Voltar, aba e voltar do celular: perguntam, e "Continuar editando" mantém tudo
+    for (const sair of [() => sobre('#main a.back'), () => sobre('#tabs a[data-tab="painel"]'), () => op.evaluate(() => history.back())]) {
+      await sair(); await perguntou();
+      await op.click('.leave-no');
+      assert.equal(await digitado(), 'Álcool 70% 1L teste', 'continua com o que foi digitado');
+    }
+    await right(300); await perguntou();
+    await op.click('.leave-yes'); await waitHash(op, '#produto/');
+    // sem alteração, sai direto
+    await nav(op, '#editar/' + id); await sobre('#main a.back'); await waitHash(op, '#produto/');
+    assert.equal(await op.locator('.leave-yes').count(), 0, 'sem alteração não pergunta');
     assert.equal(await hash(), '#produto/' + id);
     assert.equal(fake.tables.produtos.find(p => p.id === id).nome, 'Álcool 70% 1L', 'não salvou nada');
 
