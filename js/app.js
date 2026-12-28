@@ -15,7 +15,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.29';
+export const APP_VERSION = '0.9.30';
 export { isLow };
 
 // ---------- utilidades ----------

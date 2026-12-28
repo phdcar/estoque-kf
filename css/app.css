@@ -1863,3 +1863,16 @@ html[data-visual="relevo"] .fold-pad > .sub-lead { margin: 0 4px 14px; }
 /* previsão "acaba hoje / em N dias" legível no claro (antes, rosa claro sobre fundo claro) */
 html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.red-soft { color: var(--red); }
 html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.fc.amber { color: var(--amber); }
+
+/* escuro, ajuste de 28/12: relevo mais marcado (luz da borda mais clara, sombra mais firme) */
+html[data-visual="relevo"][data-tema="escuro"] {
+  --up: -7px -7px 16px rgba(255,255,255,.085), 8px 10px 20px rgba(4,10,7,.72);
+  --ups: -4px -4px 9px rgba(255,255,255,.08), 4px 5px 11px rgba(4,10,7,.7);
+  --dn: inset 5px 6px 12px rgba(4,10,7,.72), inset -4px -4px 9px rgba(255,255,255,.06);
+  --dns: inset 3px 3px 7px rgba(4,10,7,.7), inset -2px -2px 5px rgba(255,255,255,.07);
+}
+/* desenho do produto no escuro: painel escuro, traço claro (inverte só o desenho; a cor coral volta pelo matiz) */
+html[data-visual="relevo"][data-tema="escuro"] .hero,
+html[data-visual="relevo"][data-tema="escuro"] .thumb.ill { background: #232926 !important; }
+html[data-visual="relevo"][data-tema="escuro"] .hero svg,
+html[data-visual="relevo"][data-tema="escuro"] .thumb.ill svg { filter: invert(1) hue-rotate(180deg); }
