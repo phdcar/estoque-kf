@@ -80,7 +80,7 @@ export function titleCase(s) {
 export const SELETOR_TITULOS = [
   'h1', 'h2', 'h3', 'h4', 'button', 'a.btn', 'label', 'legend', 'th',
   '.eyebrow', '.lbl', '#tabs a', '.seg-b', '.stat > span', '.toggle', 'a.back', '.title-row', '.count-sec',
-  '.facts > div > span', '.kcard > span', '.kpi > span', '.ctr > span', '#psum > div > span', '.o-total > span', '.pill', '.level .st',
+  '.facts > div > span', '.kcard > span', '.kpi > span', '.note > strong', '.ctr > span', '#psum > div > span', '.o-total > span', '.pill', '.level .st',
 ].join(',');
 const IGNORAR = 'input, textarea, select, option, small, .of, .useg, [data-sem-titulo]'; // legendas pequenas seguem minúsculas
 

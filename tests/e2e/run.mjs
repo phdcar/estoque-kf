@@ -553,8 +553,8 @@ try {
     assert.equal(await op.inputValue('#shop .oi-row:has-text("Agulha 31G") input.n'), '2');
     assert.equal((await op.textContent('#shop .oi-row:has-text("Agulha 31G") .of')).trim(), 'sugerido');
     await op.waitForFunction(() => document.querySelectorAll('.radar .blip').length >= 1);
-    assert.match(await op.textContent('.radar-card .since'), /segunda-feira sem conferência|Estoque conferido hoje|Conferência de hoje pendente|Próxima conferência/);
-    console.log('       aviso do radar:', (await op.textContent('.radar-card .since')).replace(/\s+/g, ' ').trim());
+    assert.match(await op.textContent('.since'), /segundas? sem conferência|Estoque conferido hoje|Última em|Nenhuma conferência/);
+    console.log('       aviso do radar:', (await op.textContent('.since')).replace(/\s+/g, ' ').trim());
     await shot(op, '11-painel-radar');
     // capturas do padrão de líquidos: fim da rolagem, par − / + pressionado (sem clique, não muda dados), barra de nível e conferência
     await op.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const el of document.querySelectorAll('main, #app, .view, body > div')) { if (el.scrollHeight > el.clientHeight + 2) el.scrollTop = el.scrollHeight; } });
@@ -1012,8 +1012,7 @@ try {
     await setTime(op, '2026-12-14T19:00:00-03:00'); // segunda depois do prazo; perdidas 07/12 e 14/12
     await nav(op, '#painel');
     await op.waitForFunction(() => document.querySelector('.since')?.classList.contains('red'));
-    assert.match(await op.textContent('.since .n'), /^2$/);
-    assert.match(await op.textContent('.since'), /segundas-feiras sem conferência/);
+    assert.match(await op.textContent('.since'), /2 segundas sem conferência/);
     const lu = fake.tables.produtos.find(p => p.nome === 'Agulha 31G');
     await nav(op, '#produto/' + lu.id);
     console.log('       consumo (Agulha 31G):', (await op.textContent('.stats')).replace(/\s+/g, ' ').trim().slice(0, 160));
