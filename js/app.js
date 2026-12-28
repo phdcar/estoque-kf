@@ -15,7 +15,7 @@ import { vigiarTitulos } from './titulo.js';
 import { lookupBarcode, isRetailCode } from './barcode-lookup.js';
 import { installSwipe } from './swipe.js';
 
-export const APP_VERSION = '0.9.30';
+export const APP_VERSION = '0.9.31';
 export { isLow };
 
 // ---------- utilidades ----------
@@ -810,7 +810,7 @@ function radarSvg(products) {
   </svg>`;
 }
 
-// avisos de conferência do Painel (versão 0.9.30): caixas pequenas, um título e uma linha, lado a lado.
+// avisos de conferência do Painel (versão 0.9.31): caixas pequenas, um título e uma linha, lado a lado.
 // O aviso vermelho (atrasada ou sem justificativa) continua inteiro no alto, em countBanner.
 function countNotes() {
   if (!S.products.length) return '';

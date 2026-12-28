@@ -1864,7 +1864,7 @@ html[data-visual="relevo"] .fold-pad > .sub-lead { margin: 0 4px 14px; }
 html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.red-soft { color: var(--red); }
 html[data-visual="relevo"]:not([data-tema="escuro"]) li.prod .level .pill.fc.amber { color: var(--amber); }
 
-/* ---------- versão 0.9.30: topo do Painel ----------
+/* ---------- versão 0.9.31: topo do Painel ----------
    saudação discreta, números primeiro, avisos em duas caixas pequenas e o radar com metade do tamanho */
 html[data-visual="relevo"] .hello { margin: 2px 0 16px; }
 html[data-visual="relevo"] .hello .eyebrow { font-size: 10.5px; margin: 0; }
