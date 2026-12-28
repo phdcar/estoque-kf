@@ -812,15 +812,25 @@ function radarSvg(products) {
   </svg>`;
 }
 
-// aviso em cima do radar: conferido hoje ou quantas segundas-feiras ficaram sem conferência
-function sinceStrip() {
+// avisos de conferência do Painel (versão 0.9.31): caixas pequenas, um título e uma linha, lado a lado.
+// O aviso vermelho (atrasada ou sem justificativa) continua inteiro no alto, em countBanner.
+function countNotes() {
   if (!S.products.length) return '';
   const st = sinceLastCount({ now: now(), counts: S.counts, deadline: S.schedule?.deadline });
-  const lastTxt = l => `Última conferência: ${cap(weekday(l.date))}, ${fmtDay(l.date).slice(0, 5)} · ${esc(l.by)}`;
-  if (!st.last) return `<div class="since amber"><span class="ic">${I.alert}</span><div><strong>Estoque ainda não foi conferido</strong><small>A primeira conferência aparece aqui.</small></div></div>`;
-  if (st.today) return `<div class="since ok"><span class="ic">${I.ok}</span><div><strong>Estoque conferido hoje</strong><small>${fmtTime(st.last.at)} · ${esc(st.last.by)}</small></div></div>`;
-  if (!st.days) return `<div class="since gold"><span class="ic">${I.clock}</span><div><strong>${st.pendingToday ? 'Conferência de hoje pendente' : `Próxima conferência: segunda-feira, ${fmtDay(status().next || ymd(now())).slice(0, 5)}`}</strong><small>${lastTxt(st.last)}</small></div></div>`;
-  return `<div class="since ${st.days >= 2 ? 'red' : 'amber'}"><b class="n">${st.days}</b><div><strong>${st.days === 1 ? 'Segunda-feira' : 'Segundas-feiras'} sem conferência</strong><small>${lastTxt(st.last)}</small></div></div>`;
+  const box = (cls, href, title, sub) => `<${href ? `a href="${href}"` : 'div'} class="note ${cls}"><strong>${title}</strong><small>${sub}</small></${href ? 'a' : 'div'}>`;
+  const past = isOwner() ? '#historico' : '';
+  const boxes = [];
+  if (st.today) boxes.push(box('since ok', past, 'Estoque conferido hoje', `${fmtTime(st.last.at)} · ${esc(st.last.by)}`));
+  else {
+    if (status().state === 'pendente') boxes.push(box('today', '#conferencia', 'Conferência de hoje', `Pendente até ${esc(S.schedule?.deadline || '18:00')}`));
+    if (!st.last) boxes.push(box('since amber', '', 'Nenhuma conferência', 'A primeira aparece aqui'));
+    else {
+      const next = status().next;
+      const sub = st.days ? `${plural(st.days, 'segunda', 'segundas')} sem conferência` : st.pendingToday || !next ? `Por ${esc(st.last.by)}` : `Próxima: segunda, ${fmtDay(next).slice(0, 5)}`;
+      boxes.push(box(`since ${st.days >= 2 ? 'red' : st.days ? 'amber' : 'calm'}`, past, `Última em ${fmtDay(st.last.date).slice(0, 5)}`, sub));
+    }
+  }
+  return `<div class="notes">${boxes.join('')}</div>`;
 }
 
 // pedidos que passaram do prazo de entrega do fornecedor (versão 0.9.9)
@@ -922,6 +932,8 @@ async function viewDashboard() {
   const today = now().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const todayCap = today.charAt(0).toUpperCase() + today.slice(1);
   const pmiss = stockValue(S.products).missing;
+  // pendente e feita viram caixas pequenas (countNotes); aqui fica só o aviso vermelho
+  const urgent = countBanner().includes('banner red') ? countBanner() : '';
   const incHero = `<div class="inc-hero${incOpen ? ' open' : ''}" id="inc-card">
       <button type="button" class="inc-open" id="inc-toggle" aria-expanded="${incOpen ? 'true' : 'false'}" aria-controls="inc-body">
         <span class="inc-ico-round" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
@@ -941,14 +953,11 @@ async function viewDashboard() {
       <div class="d">${todayCap}</div>
       <div class="orn" aria-hidden="true"><i></i><b></b><i></i></div>
     </div>
-    ${clockBanner()}${countBanner()}
+    ${clockBanner()}${urgent}
     ${lateBanner()}
 
     <section class="radar-card" aria-label="Radar de estoque">
       <div class="face-tap" aria-hidden="true"><div class="shB"><div class="shP"></div></div></div>
-      ${sinceStrip()}
-      <div class="radar ${sm.alerta ? 'alert' : ''}">${radarSvg(S.products)}
-        <div class="ctr"><b id="radar-n">${sm.alerta}</b><span>Em alerta</span></div></div>
       <div class="kpis">
         <a class="kpi red${sm.alerta?'':' zero'}" href="#estoque/alerta"><span><i style="background:#F2A49C"></i>Abaixo do mínimo</span><b>${sm.alerta}</b></a>
         <a class="kpi red${sm.esgotado?'':' zero'}" href="#estoque/alerta"><span><i style="background:#E0796F"></i>Esgotados (zerados)</span><b>${sm.esgotado}</b></a>
@@ -958,6 +967,9 @@ async function viewDashboard() {
         <a class="kpi amber" href="#estoque/validade"><span><i style="background:#E8C27A"></i>Vencem em ${EXPIRY_SOON} dias</span><b>${sm.venceLogo}</b></a>
         ${inc.length ? incHero : `<a class="kpi gray" href="#estoque/incompleto"><span><i style="background:#9A9284"></i>Cadastro incompleto</span><b>0</b></a>`}
       </div>
+      ${countNotes()}
+      <div class="radar ${sm.alerta ? 'alert' : ''}">${radarSvg(S.products)}
+        <div class="ctr"><b id="radar-n">${sm.alerta}</b><span>Em alerta</span></div></div>
     </section>
 
     ${alerts.length ? dobra('alerta', 'Abaixo do Mínimo', alerts.length, `<ul class="list" id="alist">${alerts.map(prodRow).join('')}</ul>`, { tone: 'red', open: true }) : ''}
