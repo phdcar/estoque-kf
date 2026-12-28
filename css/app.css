@@ -1876,3 +1876,27 @@ html[data-visual="relevo"][data-tema="escuro"] .hero,
 html[data-visual="relevo"][data-tema="escuro"] .thumb.ill { background: #232926 !important; }
 html[data-visual="relevo"][data-tema="escuro"] .hero svg,
 html[data-visual="relevo"][data-tema="escuro"] .thumb.ill svg { filter: invert(1) hue-rotate(180deg); }
+/* ---------- versão 0.9.31: topo do Painel ----------
+   saudação discreta, números primeiro, avisos em duas caixas pequenas e o radar com metade do tamanho */
+html[data-visual="relevo"] .hello { margin: 2px 0 16px; }
+html[data-visual="relevo"] .hello .eyebrow { font-size: 10.5px; margin: 0; }
+html[data-visual="relevo"] .hello h2 { font-size: 22px; letter-spacing: -.03em; margin: 2px 0; }
+html[data-visual="relevo"] .hello .d { font-size: 13px; }
+/* sem recorte: a sombra dos blocos termina suave também nas laterais */
+html[data-visual="relevo"] .radar-card { padding: 0 0 8px; gap: 20px; overflow: visible; }
+html[data-visual="relevo"] .notes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; width: 100%; }
+html[data-visual="relevo"] .notes .note { display: block; grid-column: auto; margin: 0; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--bg); box-shadow: var(--ups); text-decoration: none; }
+html[data-visual="relevo"] .notes .note strong { display: block; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-visual="relevo"] .note small { display: block; margin: 1px 0 0; font-size: 11px; line-height: 16px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-visual="relevo"] .notes :is(.today, .amber) small { color: var(--amber); }
+html[data-visual="relevo"][data-tema="escuro"] .notes :is(.today, .amber) small { color: var(--orange); }
+html[data-visual="relevo"] .note.since.red small { color: var(--red); }
+html[data-visual="relevo"] .radar-card .radar { width: min(31vw, 115px); height: auto; }
+html[data-visual="relevo"] .radar-card .radar svg { height: auto; aspect-ratio: 1; }
+html[data-visual="relevo"] .radar-card .radar .ctr b { font-size: 28px; }
+html[data-visual="relevo"] .radar-card .radar .ctr span { font-size: 11px; margin-top: 2px; }
+/* cadastro incompleto fechado: altura do conteúdo, sem faixa vazia */
+html[data-visual="relevo"] .radar-card .inc-hero:not(.open) { min-height: 0; display: grid; align-content: center; padding-block: 16px; }
+/* no claro, o âmbar dos números usa o tom de leitura */
+html[data-visual="relevo"]:not([data-tema="escuro"]) .radar-card .kpi.amber b { color: var(--amber); }
+html[data-visual="relevo"]:not([data-tema="escuro"]) .radar-card .kpi.amber i::after { background: var(--amber); }
