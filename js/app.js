@@ -302,6 +302,24 @@ function askConfirm(msg) {
     ov.querySelector('.hold-no').onclick = () => done(false);
   });
 }
+// cadastro com alterações não salvas: pergunta antes de sair (link, aba, deslizar ou voltar do celular)
+const formSujo = () => S.profile && ['novo', 'editar'].includes(lastRoute.split('/')[0]) && !!$('#main form#f')?.dataset.dirty;
+let perguntaSair = null;
+function askLeave() {
+  return perguntaSair ||= new Promise(resolve => {
+    document.activeElement?.blur?.();
+    const ov = document.createElement('div');
+    ov.className = 'overlay hold-ov';
+    ov.innerHTML = `<div class="hold-box" role="alertdialog" aria-modal="true" aria-label="Sair sem salvar?"><p><strong>Sair sem salvar?</strong> <span>O que você mudou neste cadastro será perdido.</span></p>
+      <button type="button" class="leave-no">Continuar editando</button>
+      <button type="button" class="danger leave-yes">Sair sem salvar</button></div>`;
+    document.body.append(ov);
+    const done = v => { perguntaSair = null; ov.remove(); resolve(v); };
+    ov.querySelector('.leave-no').onclick = () => done(false);
+    ov.querySelector('.leave-yes').onclick = () => done(true);
+    ov.querySelector('.leave-no').focus({ preventScroll: true });
+  });
+}
 const main = () => $('#main');
 
 function route() {
@@ -411,10 +429,11 @@ function swipeNav(dir) {
   if (j < 0 || j >= tabs.length) return nudge(dir);
   leaveTo('#' + tabs[j], dir);
 }
-function leaveTo(hash, dir) {
-  // formulário com alterações não salvas: pergunta antes de sair
-  const f = $('#main form#f');
-  if (f && f.dataset.dirty && !confirm('Sair sem salvar as alterações?')) return;
+async function leaveTo(hash, dir = '') {
+  if (formSujo()) {
+    if (perguntaSair || !await askLeave()) return;
+    delete $('#main form#f')?.dataset.dirty;
+  }
   swipeDir = dir;
   go(hash);
 }
@@ -1935,6 +1954,7 @@ async function viewForm(id) {
       await db.put('photos', { id: rec.id, original: newPhoto.original, lineart: newPhoto.lineart, key: rec.photoKey });
     }
     await db.saveMoves([rec], moves);
+    delete $('#f').dataset.dirty;
     cloud.syncSoon();
     toast(p ? 'Produto atualizado' : 'Produto cadastrado');
     go('#produto/' + rec.id);
@@ -2647,12 +2667,29 @@ vigiarTitulos(document.body);
 document.documentElement.style.setProperty('--tap-deep', tapURI(15, 'deep'));
 document.documentElement.style.setProperty('--tap-deephi', tapURI(15, 'deephi'));
 try { startAmbient(); } catch (e) { console.warn('fundo', e); }
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => {
+  // voltar do celular (ou aviso tocado) com o cadastro alterado: a tela fica onde está até a pessoa decidir
+  const aqui = '#' + lastRoute.replace(/\/$/, ''), destino = location.hash;
+  if (formSujo() && destino !== aqui) {
+    window.history.pushState(null, '', aqui);
+    leaveTo(destino);
+    return;
+  }
+  render();
+});
+// links e abas: pergunta antes de o endereço mudar
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="#"]');
+  if (!a || !formSujo()) return;
+  e.preventDefault();
+  leaveTo(a.getAttribute('href'));
+}, true);
 installSwipe({ onSwipe: swipeNav, surface: main() });
-// marca o formulário como alterado (para perguntar antes de sair deslizando)
-['input', 'change'].forEach(ev => main().addEventListener(ev, e => { const f = e.target.closest?.('form#f'); if (f) f.dataset.dirty = '1'; }));
+// marca o formulário como alterado (para perguntar antes de sair e não apagar o que foi digitado)
+['input', 'change'].forEach(ev => main().addEventListener(ev, e => { const f = e.target.closest?.('form'); if (f) f.dataset.dirty = '1'; }));
 // reavalia o bloqueio quando o app volta para a tela (ex.: virou o dia)
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+// com um formulário preenchido na tela, só confere o bloqueio: redesenhar apagaria o que foi digitado
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if ($('#main form[data-dirty]')) renderChromeOnly(); else render(); });
 setInterval(() => { if (!document.hidden) renderChromeOnly(); }, 60_000);
 function renderChromeOnly() {
   if (!S.profile) return;

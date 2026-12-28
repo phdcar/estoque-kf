@@ -1879,6 +1879,8 @@ html[data-visual="relevo"] .hold-yes .fill { inset: 0; width: auto; display: fle
 html[data-visual="relevo"] .hold-yes.holding .fill { animation-name: holdClip; }
 @keyframes holdClip { to { -webkit-clip-path: inset(0 0 0 0); clip-path: inset(0 0 0 0); } }
 html[data-visual="relevo"] .hold-box button.hold-no { min-height: 54px; border-radius: 27px; }
+html[data-visual="relevo"] .hold-box button:is(.leave-no, .leave-yes) { width: 100%; min-height: 54px; border-radius: 27px; }
+html[data-visual="relevo"] .hold-box .leave-no { margin-bottom: 14px; color: #fff; background: linear-gradient(160deg, #FF8A5C 0%, #FF6B30 55%, #F2582A 100%); box-shadow: 0 8px 18px rgba(255,107,48,.26), inset 1px 2px 4px rgba(255,255,255,.4); }
 /* unidade ou caixa: trilho afundado, escolha em relevo coral */
 html[data-visual="relevo"] .useg { background: var(--bg); box-shadow: var(--dns); border: 0; border-radius: 22px; padding: 4px; gap: 4px; }
 html[data-visual="relevo"] .useg button { min-height: 36px; padding: 4px 16px; border-radius: 18px; background: none; box-shadow: none; color: var(--label2); font-weight: 600; }

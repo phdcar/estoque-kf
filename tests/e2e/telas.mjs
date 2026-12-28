@@ -101,6 +101,7 @@ try {
     await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(350);
     await pg.screenshot({ path: path.join(OUT, `${tema}-21-segurando.png`) }); await pg.mouse.up(); await pg.click('.hold-no');
     await nav('#painel'); await ate('.supplier'); await foto('22-pedido-sugerido');
+    await nav('#novo'); await pg.fill('#nm', 'Seringa 5ml'); await pg.click('a.back'); await pg.waitForSelector('.leave-no'); await foto('23-sair-sem-salvar');
     await ctx.close(); console.log('ok', tema);
   }
 } finally { await browser.close(); server.kill(); }
