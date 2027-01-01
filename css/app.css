@@ -1976,3 +1976,10 @@ html[data-visual="relevo"] .radar-card .inc-hero:not(.open) { min-height: 0; dis
 /* no claro, o âmbar dos números usa o tom de leitura */
 html[data-visual="relevo"]:not([data-tema="escuro"]) .radar-card .kpi.amber b { color: var(--amber); }
 html[data-visual="relevo"]:not([data-tema="escuro"]) .radar-card .kpi.amber i::after { background: var(--amber); }
+
+/* ---------- versão 0.9.34: acabamento (revisão de design) ---------- */
+/* abaixo da barra de abas havia um bloco reto da cor do fundo, da largura da barra: aparecia como um retângulo mais claro
+   cortando a sombra dela. Agora o fundo fecha a tela inteira por trás da barra, e a sombra da barra fica por cima, inteira. */
+html[data-visual="relevo"] nav.tabs::after { display: none; }
+html[data-visual="relevo"] body.has-tabs::after { content: ''; display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none;
+  height: calc(41px + var(--safe-b)); background: linear-gradient(to bottom, transparent 0, var(--bg) 31px); }
